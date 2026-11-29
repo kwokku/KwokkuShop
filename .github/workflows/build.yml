@@ -8,6 +8,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -26,8 +27,9 @@ jobs:
       - name: Build Plugin JAR
         run: gradle clean jar --no-daemon
 
-      - name: Upload KwokkuShop-1.0.0.jar
+      - name: Upload JAR artifact
         uses: actions/upload-artifact@v4
         with:
-          name: KwokkuShop-1.0.0
-          path: build/libs/KwokkuShop-1.0.0.jar
+          name: KwokkuShop-1.2.2
+          path: build/libs/*.jar
+          if-no-files-found: error
