@@ -1,0 +1,199 @@
+# ==============================================================================
+# KwokkuShop v1.0.0 - Cấu hình Shop & Sell (Paper 1.21.x + Vault)
+# ==============================================================================
+
+prefix: "&8[&6KwokkuShop&8] &r"
+currency-symbol: "$"
+
+messages:
+  no-permission: "&cBạn không có quyền thực hiện lệnh này!"
+  player-only: "&cLệnh này chỉ dùng được trong game!"
+  reloaded: "&aĐã tải lại cấu hình KwokkuShop thành công!"
+  not-enough-money: "&cBạn không đủ tiền! Cần &e%price%&c."
+  inventory-full: "&cTúi đồ của bạn đã đầy!"
+  bought: "&aĐã mua &e%amount%x %item% &avới giá &e%price%&a."
+  nothing-to-sell: "&eKhông có vật phẩm nào có thể bán được."
+  sold-item: "&aĐã bán &e%amount%x %item% &anhận được &e%price%&a."
+  sold-summary: "&aĐã bán tổng cộng &e%amount% vật phẩm &anhận được &e%price%&a!"
+  sell-gui-returned: "&eCác vật phẩm không có trong bảng giá đã được trả lại túi đồ."
+
+gui:
+  main-title: "&8Cửa Hàng Máy Chủ"
+  main-rows: 3
+  sell-title: "&8Kéo Thả Đồ Vào Đây Để Bán"
+  sell-rows: 4
+  back-button:
+    material: ARROW
+    name: "&c« Quay lại danh mục"
+    lore:
+      - "&7Bấm để trở về menu chính"
+
+# Danh sách các danh mục trong /shop
+categories:
+  minerals:
+    slot: 11
+    icon: DIAMOND
+    name: "&bKhoáng Sản & Quặng"
+    title: "&8Shop » Khoáng Sản"
+    rows: 4
+    lore:
+      - "&7Mua bán than, sắt, vàng, kim cương..."
+      - "&eBấm để mở danh mục"
+    items:
+      coal:
+        slot: 10
+        material: COAL
+        buy: 15.0
+        sell: 5.0
+      raw_iron:
+        slot: 11
+        material: RAW_IRON
+        buy: 35.0
+        sell: 12.0
+      iron_ingot:
+        slot: 12
+        material: IRON_INGOT
+        buy: 50.0
+        sell: 18.0
+      gold_ingot:
+        slot: 13
+        material: GOLD_INGOT
+        buy: 80.0
+        sell: 28.0
+      redstone:
+        slot: 14
+        material: REDSTONE
+        buy: 20.0
+        sell: 6.0
+      lapis_lazuli:
+        slot: 15
+        material: LAPIS_LAZULI
+        buy: 25.0
+        sell: 8.0
+      diamond:
+        slot: 16
+        material: DIAMOND
+        buy: 350.0
+        sell: 120.0
+      emerald:
+        slot: 20
+        material: EMERALD
+        buy: 280.0
+        sell: 95.0
+      ancient_debris:
+        slot: 22
+        material: ANCIENT_DEBRIS
+        buy: 1800.0
+        sell: 650.0
+
+  farming:
+    slot: 13
+    icon: WHEAT
+    name: "&aNông Sản & Thực Phẩm"
+    title: "&8Shop » Nông Sản"
+    rows: 4
+    lore:
+      - "&7Bán nông sản thu hoạch hoặc mua thức ăn"
+      - "&eBấm để mở danh mục"
+    items:
+      wheat:
+        slot: 10
+        material: WHEAT
+        buy: 12.0
+        sell: 4.5
+      carrot:
+        slot: 11
+        material: CARROT
+        buy: 10.0
+        sell: 3.5
+      potato:
+        slot: 12
+        material: POTATO
+        buy: 10.0
+        sell: 3.5
+      beetroot:
+        slot: 13
+        material: BEETROOT
+        buy: 12.0
+        sell: 4.0
+      sugar_cane:
+        slot: 14
+        material: SUGAR_CANE
+        buy: 14.0
+        sell: 5.0
+      melon_slice:
+        slot: 15
+        material: MELON_SLICE
+        buy: 8.0
+        sell: 2.5
+      pumpkin:
+        slot: 16
+        material: PUMPKIN
+        buy: 18.0
+        sell: 6.0
+      cooked_beef:
+        slot: 21
+        material: COOKED_BEEF
+        buy: 25.0
+        sell: 8.0
+      golden_apple:
+        slot: 23
+        material: GOLDEN_APPLE
+        buy: 450.0
+        sell: 140.0
+
+  blocks:
+    slot: 15
+    icon: OAK_LOG
+    name: "&6Khối Xây Dựng & Gỗ"
+    title: "&8Shop » Khối Xây Dựng"
+    rows: 4
+    lore:
+      - "&7Gỗ, đá, kính và vật liệu trang trí"
+      - "&eBấm để mở danh mục"
+    items:
+      oak_log:
+        slot: 10
+        material: OAK_LOG
+        buy: 16.0
+        sell: 5.0
+      spruce_log:
+        slot: 11
+        material: SPRUCE_LOG
+        buy: 16.0
+        sell: 5.0
+      birch_log:
+        slot: 12
+        material: BIRCH_LOG
+        buy: 16.0
+        sell: 5.0
+      cobblestone:
+        slot: 13
+        material: COBBLESTONE
+        buy: 4.0
+        sell: 1.0
+      stone_bricks:
+        slot: 14
+        material: STONE_BRICKS
+        buy: 10.0
+        sell: 2.5
+      glass:
+        slot: 15
+        material: GLASS
+        buy: 12.0
+        sell: 3.0
+      quartz_block:
+        slot: 16
+        material: QUARTZ_BLOCK
+        buy: 45.0
+        sell: 15.0
+      sea_lantern:
+        slot: 21
+        material: SEA_LANTERN
+        buy: 90.0
+        sell: 25.0
+      obsidian:
+        slot: 23
+        material: OBSIDIAN
+        buy: 120.0
+        sell: 35.0

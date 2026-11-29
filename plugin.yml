@@ -1,0 +1,28 @@
+name: KwokkuShop
+version: '1.0.0'
+main: vn.kwokku.shop.KwokkuShop
+api-version: '1.21'
+author: kwokku
+depend: [Vault]
+description: Plugin Shop & Sell GUI nhẹ, hỗ trợ Vault cho Paper 1.21.x
+
+commands:
+  shop:
+    description: Mở cửa hàng mua vật phẩm hoặc tải lại cấu hình
+    usage: /shop [reload]
+    permission: kwokkushop.use
+  sell:
+    description: Bán vật phẩm trên tay, toàn bộ túi đồ hoặc qua giao diện rương
+    usage: /sell <hand|all|gui>
+    permission: kwokkushop.sell
+
+permissions:
+  kwokkushop.use:
+    description: Cho phép mở /shop
+    default: true
+  kwokkushop.sell:
+    description: Cho phép dùng /sell
+    default: true
+  kwokkushop.admin:
+    description: Cho phép dùng /shop reload
+    default: op
