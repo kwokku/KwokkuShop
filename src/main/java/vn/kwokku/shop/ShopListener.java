@@ -34,8 +34,10 @@ public class ShopListener implements Listener {
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
                 if (player.isOnline()) {
                     player.sendMessage(plugin.getPrefix() + plugin.color(
-                            "&aĐã có phiên bản mới &eKwokkuShop v" + latest
-                                    + " &atrên Modrinth: &bhttps://modrinth.com/plugin/" + slug));
+                            plugin.tr("messages.update-available",
+                                            "&aĐã có phiên bản mới &eKwokkuShop v%version% &atrên Modrinth: &bhttps://modrinth.com/plugin/%slug%")
+                                    .replace("%version%", latest)
+                                    .replace("%slug%", slug)));
                 }
             }, 40L);
         }
@@ -56,7 +58,6 @@ public class ShopListener implements Listener {
             return;
         }
 
-        // Cancel all item manipulation for non-SELL_GUI menus
         event.setCancelled(true);
 
         if (event.getClickedInventory() == null || !event.getClickedInventory().equals(top)) {
@@ -66,9 +67,11 @@ public class ShopListener implements Listener {
         int slot = event.getRawSlot();
         switch (holder.getMenuType()) {
             case MAIN -> handleMainClick(player, top, slot);
+            case FLASH_SALE -> handleFlashSaleClick(event, player, top, holder, slot);
             case CATEGORY -> handleCategoryClick(event, player, top, holder, slot);
             case SEARCH -> handleSearchClick(event, player, top, holder, slot);
             case TRANSACTION -> handleTransactionClick(player, top, holder, slot);
+            case EDITOR -> handleEditorClick(event, player, holder, slot);
             default -> { }
         }
     }
@@ -127,6 +130,10 @@ public class ShopListener implements Listener {
 
     private void handleMainClick(Player player, Inventory top, int slot) {
         ShopManager manager = plugin.getShopManager();
+        if (slot == ShopManager.MAIN_FLASH_SALE_SLOT && manager.isFlashSaleEnabled()) {
+            manager.openFlashSaleMenu(player);
+            return;
+        }
         if (slot == ShopManager.MAIN_BALANCE_SLOT) {
             top.setItem(ShopManager.MAIN_BALANCE_SLOT, manager.createBalanceItem(player, false, 0, 0));
             plugin.playSound(player, Sound.UI_BUTTON_CLICK, 0.7f, 1.3f);
@@ -154,6 +161,31 @@ public class ShopListener implements Listener {
         ShopManager.ShopCategory cat = manager.getCategoryBySlot(slot);
         if (cat != null) {
             manager.openCategoryMenu(player, cat, 0);
+        }
+    }
+
+    // ==================== FLASH SALE MENU ====================
+
+    private void handleFlashSaleClick(InventoryClickEvent event, Player player, Inventory top,
+                                      ShopManager.ShopHolder holder, int slot) {
+        ShopManager manager = plugin.getShopManager();
+        if (slot == ShopManager.TX_BACK_SLOT) {
+            manager.openMainMenu(player);
+            return;
+        }
+        if (slot == ShopManager.TX_BALANCE_SLOT || slot == 4) {
+            manager.openFlashSaleMenu(player);
+            return;
+        }
+        if (slot == ShopManager.TX_CLOSE_SLOT) {
+            player.closeInventory();
+            plugin.playSound(player, Sound.BLOCK_CHEST_CLOSE, 0.5f, 1.2f);
+            return;
+        }
+
+        ShopManager.ShopItem item = holder.slotItems.get(slot);
+        if (item != null) {
+            handleShopItemClick(event.getClick(), player, top, item, "flashsale", 0, ShopManager.TX_BALANCE_SLOT);
         }
     }
 
@@ -187,8 +219,8 @@ public class ShopListener implements Listener {
             return;
         }
         if (slot == ShopManager.CAT_NEXT_SLOT && category != null) {
-            int maxPages = Math.max(1, (int) Math.ceil((double) category.items.size() / ShopManager.CONTENT_SLOTS_6ROWS.length));
-            if (holder.getPage() < maxPages - 1) {
+            ShopManager.CategoryLayout layout = manager.buildCategoryLayout(category);
+            if (holder.getPage() < layout.totalPages - 1) {
                 manager.openCategoryMenu(player, category, holder.getPage() + 1);
             }
             return;
@@ -196,7 +228,77 @@ public class ShopListener implements Listener {
 
         ShopManager.ShopItem item = holder.slotItems.get(slot);
         if (item != null) {
-            handleShopItemClick(event.getClick(), player, top, item, holder.getCategoryId(), holder.getPage());
+            handleShopItemClick(event.getClick(), player, top, item, holder.getCategoryId(), holder.getPage(), ShopManager.CAT_BALANCE_SLOT);
+        }
+    }
+
+    // ==================== EDITOR MENU ====================
+
+    private void handleEditorClick(InventoryClickEvent event, Player player, ShopManager.ShopHolder holder, int slot) {
+        ShopManager manager = plugin.getShopManager();
+        ShopManager.ShopCategory category = manager.getCategoryById(holder.getCategoryId());
+        if (category == null) {
+            manager.openMainMenu(player);
+            return;
+        }
+
+        if (slot == ShopManager.CAT_BACK_SLOT) {
+            manager.openMainMenu(player);
+            return;
+        }
+        if (slot == ShopManager.CAT_CLOSE_SLOT) {
+            player.closeInventory();
+            plugin.playSound(player, Sound.BLOCK_CHEST_CLOSE, 0.5f, 1.2f);
+            return;
+        }
+        if (slot == ShopManager.CAT_PREV_SLOT && holder.getPage() > 0) {
+            manager.openEditorMenu(player, category, holder.getPage() - 1, holder.getContextString());
+            return;
+        }
+        if (slot == ShopManager.CAT_NEXT_SLOT) {
+            ShopManager.CategoryLayout layout = manager.buildCategoryLayout(category);
+            if (holder.getPage() < layout.totalPages) {
+                manager.openEditorMenu(player, category, holder.getPage() + 1, holder.getContextString());
+            }
+            return;
+        }
+
+        if (!ShopManager.isValidContentSlot(slot)) {
+            return;
+        }
+
+        ShopManager.ShopItem clickedItem = holder.slotItems.get(slot);
+        String selectedId = holder.getContextString();
+
+        if (clickedItem != null && event.getClick() == ClickType.SHIFT_RIGHT) {
+            if (manager.deleteItemFromCategory(category.id, clickedItem.id)) {
+                player.sendMessage(plugin.getMessage("item-deleted", "&aĐã xóa vật phẩm &e%id% &akhỏi danh mục &e%cat%&a.")
+                        .replace("%id%", clickedItem.id)
+                        .replace("%cat%", category.id));
+                plugin.playSound(player, Sound.ENTITY_ITEM_BREAK, 0.7f, 1.0f);
+                manager.openEditorMenu(player, category, holder.getPage(), null);
+            }
+            return;
+        }
+
+        if (clickedItem != null) {
+            if (clickedItem.id.equals(selectedId)) {
+                manager.openEditorMenu(player, category, holder.getPage(), null);
+            } else {
+                manager.openEditorMenu(player, category, holder.getPage(), clickedItem.id);
+            }
+            return;
+        }
+
+        if (selectedId != null) {
+            if (manager.moveItemPosition(category.id, selectedId, holder.getPage(), slot)) {
+                player.sendMessage(plugin.getMessage("item-moved", "&aĐã chuyển &e%id% &asang &bTrang %page% &8(Ô #%slot%)&a.")
+                        .replace("%id%", selectedId)
+                        .replace("%page%", String.valueOf(holder.getPage() + 1))
+                        .replace("%slot%", String.valueOf(slot)));
+                plugin.playSound(player, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.7f, 1.3f);
+                manager.openEditorMenu(player, category, holder.getPage(), null);
+            }
         }
     }
 
@@ -224,51 +326,51 @@ public class ShopListener implements Listener {
             return;
         }
         if (slot == ShopManager.CAT_PREV_SLOT && holder.getPage() > 0) {
-            manager.openSearchMenu(player, holder.getSearchQuery(), holder.searchResults, holder.getPage() - 1);
+            manager.openSearchMenu(player, holder.getContextString(), holder.searchResults, holder.getPage() - 1);
             return;
         }
         if (slot == ShopManager.CAT_NEXT_SLOT) {
             int maxPages = Math.max(1, (int) Math.ceil((double) holder.searchResults.size() / ShopManager.CONTENT_SLOTS_6ROWS.length));
             if (holder.getPage() < maxPages - 1) {
-                manager.openSearchMenu(player, holder.getSearchQuery(), holder.searchResults, holder.getPage() + 1);
+                manager.openSearchMenu(player, holder.getContextString(), holder.searchResults, holder.getPage() + 1);
             }
             return;
         }
 
         ShopManager.ShopItem item = holder.slotItems.get(slot);
         if (item != null) {
-            handleShopItemClick(event.getClick(), player, top, item, item.categoryId, 0);
+            handleShopItemClick(event.getClick(), player, top, item, item.categoryId, 0, ShopManager.CAT_BALANCE_SLOT);
         }
     }
 
     private void handleShopItemClick(ClickType click, Player player, Inventory top,
-                                     ShopManager.ShopItem item, String categoryId, int page) {
+                                     ShopManager.ShopItem item, String returnCategoryId, int page, int balanceSlot) {
         ShopManager manager = plugin.getShopManager();
         boolean useConfirmMenu = plugin.getConfig().getBoolean("gui.confirm-menu", true);
 
         if (click == ClickType.SHIFT_LEFT) {
             executeBuy(player, item, item.material.getMaxStackSize());
-            top.setItem(ShopManager.CAT_BALANCE_SLOT, manager.createBalanceItem(player, false, 0, 0));
+            top.setItem(balanceSlot, manager.createBalanceItem(player, false, 0, 0));
             return;
         }
         if (click == ClickType.SHIFT_RIGHT) {
             int count = manager.countSellableInInventory(player, item.material);
             executeSell(player, item, Math.max(1, count));
-            top.setItem(ShopManager.CAT_BALANCE_SLOT, manager.createBalanceItem(player, false, 0, 0));
+            top.setItem(balanceSlot, manager.createBalanceItem(player, false, 0, 0));
             return;
         }
 
         if (useConfirmMenu) {
-            manager.openTransactionMenu(player, item, categoryId, page);
+            manager.openTransactionMenu(player, item, returnCategoryId, page);
             return;
         }
 
         if (click == ClickType.LEFT) {
             executeBuy(player, item, 1);
-            top.setItem(ShopManager.CAT_BALANCE_SLOT, manager.createBalanceItem(player, false, 0, 0));
+            top.setItem(balanceSlot, manager.createBalanceItem(player, false, 0, 0));
         } else if (click == ClickType.RIGHT) {
             executeSell(player, item, 1);
-            top.setItem(ShopManager.CAT_BALANCE_SLOT, manager.createBalanceItem(player, false, 0, 0));
+            top.setItem(balanceSlot, manager.createBalanceItem(player, false, 0, 0));
         }
     }
 
@@ -283,6 +385,10 @@ public class ShopListener implements Listener {
         }
 
         if (slot == ShopManager.TX_BACK_SLOT) {
+            if ("flashsale".equalsIgnoreCase(holder.getCategoryId())) {
+                manager.openFlashSaleMenu(player);
+                return;
+            }
             ShopManager.ShopCategory cat = manager.getCategoryById(holder.getCategoryId());
             if (cat != null) {
                 manager.openCategoryMenu(player, cat, holder.getPage());
@@ -334,7 +440,6 @@ public class ShopListener implements Listener {
         int rawSlot = event.getRawSlot();
         ShopManager manager = plugin.getShopManager();
 
-        // Prevent pulling footer items via double click
         if (event.getClick() == ClickType.DOUBLE_CLICK) {
             event.setCancelled(true);
             return;
@@ -362,7 +467,6 @@ public class ShopListener implements Listener {
             return;
         }
 
-        // Allowed interaction in drop zone (0..44) or player inventory -> refresh live total next tick
         Bukkit.getScheduler().runTask(plugin, () -> {
             if (player.getOpenInventory().getTopInventory().equals(top)) {
                 manager.updateSellGuiFooter(player, top);
@@ -434,13 +538,14 @@ public class ShopListener implements Listener {
     // ==================== BUY & SELL EXECUTION ====================
 
     private void executeBuy(Player player, ShopManager.ShopItem item, int amount) {
-        if (item.buyPrice <= 0) {
+        ShopManager manager = plugin.getShopManager();
+        double unitBuyPrice = manager.getEffectiveBuyPrice(item);
+        if (unitBuyPrice <= 0) {
             player.sendMessage(plugin.getMessage("cannot-buy", "&cVật phẩm này hiện không mở bán!"));
             plugin.playSound(player, Sound.ENTITY_VILLAGER_NO, 0.7f, 1.0f);
             return;
         }
 
-        ShopManager manager = plugin.getShopManager();
         int space = manager.getAvailableSpace(player, item.material);
         if (space < amount) {
             player.sendMessage(plugin.getMessage("inventory-full", "&cTúi đồ của bạn không đủ chỗ trống!"));
@@ -448,7 +553,7 @@ public class ShopListener implements Listener {
             return;
         }
 
-        double totalPrice = item.buyPrice * amount;
+        double totalPrice = unitBuyPrice * amount;
         if (!plugin.getEconomy().has(player, totalPrice)) {
             String msg = plugin.getMessage("not-enough-money", "&cBạn không đủ tiền! Cần &e%price%&c.")
                     .replace("%price%", plugin.formatMoney(totalPrice));
@@ -459,7 +564,7 @@ public class ShopListener implements Listener {
 
         EconomyResponse resp = plugin.getEconomy().withdrawPlayer(player, totalPrice);
         if (!resp.transactionSuccess()) {
-            player.sendMessage(plugin.getPrefix() + plugin.color("&cGiao dịch thất bại: " + resp.errorMessage));
+            player.sendMessage(plugin.getPrefix() + plugin.color("&cTransaction failed: " + resp.errorMessage));
             plugin.playSound(player, Sound.ENTITY_VILLAGER_NO, 0.8f, 1.0f);
             return;
         }
@@ -474,13 +579,14 @@ public class ShopListener implements Listener {
     }
 
     private void executeSell(Player player, ShopManager.ShopItem item, int requestedAmount) {
-        if (item.sellPrice <= 0) {
+        ShopManager manager = plugin.getShopManager();
+        double unitSellPrice = manager.getEffectiveSellPrice(item);
+        if (unitSellPrice <= 0) {
             player.sendMessage(plugin.getMessage("cannot-sell", "&cCửa hàng không thu mua vật phẩm này!"));
             plugin.playSound(player, Sound.ENTITY_VILLAGER_NO, 0.7f, 1.0f);
             return;
         }
 
-        ShopManager manager = plugin.getShopManager();
         int owned = manager.countSellableInInventory(player, item.material);
         if (owned <= 0) {
             player.sendMessage(plugin.getMessage("nothing-to-sell", "&eKhông có vật phẩm nào có thể bán được."));
@@ -496,7 +602,7 @@ public class ShopListener implements Listener {
             return;
         }
 
-        double earned = item.sellPrice * removed;
+        double earned = unitSellPrice * removed;
         plugin.getEconomy().depositPlayer(player, earned);
 
         String msg = plugin.getMessage("sold-item", "&aĐã bán &e%amount%x %item% &anhận được &e%price%&a.")

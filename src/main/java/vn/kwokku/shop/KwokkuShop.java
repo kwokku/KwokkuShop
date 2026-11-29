@@ -5,28 +5,36 @@ import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Sound;
 import org.bukkit.command.PluginCommand;
+import org.bukkit.configuration.file.FileConfiguration;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.RegisteredServiceProvider;
 import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.scheduler.BukkitTask;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.time.Duration;
+import java.util.Collections;
+import java.util.List;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public class KwokkuShop extends JavaPlugin {
 
-    private static final int CURRENT_CONFIG_VERSION = 2;
+    private static final int CURRENT_CONFIG_VERSION = 5;
     private static final Pattern HEX_PATTERN = Pattern.compile("&#([A-Fa-f0-9]{6})");
     private static final Pattern VERSION_PATTERN = Pattern.compile("\"version_number\"\\s*:\\s*\"([^\"]+)\"");
 
@@ -34,20 +42,27 @@ public class KwokkuShop extends JavaPlugin {
     private ShopManager shopManager;
     private DecimalFormat moneyFormat;
     private String latestModrinthVersion;
+    private BukkitTask flashSaleTask;
+
+    private String currentLang = "vi";
+    private FileConfiguration langConfig;
 
     @Override
     public void onEnable() {
         prepareConfig();
+        loadLanguageFiles();
         initMoneyFormat();
 
         if (!setupEconomy()) {
-            getLogger().severe("Khong tim thay Vault hoac plugin kinh te (nhu EssentialsX)! Plugin se tam tat.");
+            getLogger().severe("Vault or an economy plugin (e.g. EssentialsX) was not found! Disabling KwokkuShop.");
             getServer().getPluginManager().disablePlugin(this);
             return;
         }
 
         this.shopManager = new ShopManager(this);
         this.shopManager.loadConfigData();
+        this.shopManager.refreshFlashSales(false);
+        startFlashSaleScheduler();
 
         ShopCommand commandHandler = new ShopCommand(this);
         registerCommand("shop", commandHandler);
@@ -56,18 +71,40 @@ public class KwokkuShop extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new ShopListener(this), this);
 
         checkModrinthUpdate();
-        getLogger().info("KwokkuShop v" + getDescription().getVersion() + " da khoi dong thanh cong!");
+        getLogger().info("KwokkuShop v" + getDescription().getVersion() + " enabled! (Language: " + currentLang + ")");
     }
 
     @Override
     public void onDisable() {
-        for (Player player : Bukkit.getOnlinePlayers()) {
-            if (player.getOpenInventory() != null
-                    && player.getOpenInventory().getTopInventory().getHolder() instanceof ShopManager.ShopHolder) {
-                player.closeInventory();
+        if (this.flashSaleTask != null) {
+            this.flashSaleTask.cancel();
+            this.flashSaleTask = null;
+        }
+        if (this.shopManager != null) {
+            this.shopManager.closeAllShopMenusSafely(null);
+        } else {
+            for (Player player : Bukkit.getOnlinePlayers()) {
+                if (player.getOpenInventory() != null
+                        && player.getOpenInventory().getTopInventory().getHolder() instanceof ShopManager.ShopHolder) {
+                    player.closeInventory();
+                }
             }
         }
-        getLogger().info("KwokkuShop da tat an toan.");
+        getLogger().info("KwokkuShop disabled safely.");
+    }
+
+    private void startFlashSaleScheduler() {
+        if (this.flashSaleTask != null) {
+            this.flashSaleTask.cancel();
+        }
+        this.flashSaleTask = Bukkit.getScheduler().runTaskTimer(this, () -> {
+            if (shopManager == null) return;
+            if (!getConfig().getBoolean("flash-sale.enabled", true)) return;
+
+            if (System.currentTimeMillis() >= shopManager.getNextFlashSaleResetMillis()) {
+                shopManager.refreshFlashSales(getConfig().getBoolean("flash-sale.broadcast", true));
+            }
+        }, 20L, 20L);
     }
 
     private void prepareConfig() {
@@ -82,15 +119,103 @@ public class KwokkuShop extends JavaPlugin {
                 Files.copy(configFile.toPath(), backupFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
                 saveResource("config.yml", true);
                 reloadConfig();
-                getLogger().warning("Da nang cap config.yml len phien ban v" + CURRENT_CONFIG_VERSION
-                        + ". Ban cu duoc sao luu tai: " + backupFile.getName());
+                getLogger().warning("Upgraded config.yml to v" + CURRENT_CONFIG_VERSION
+                        + ". Old config backed up to: " + backupFile.getName());
             } catch (IOException e) {
-                getLogger().warning("Khong the sao luu config.yml cu: " + e.getMessage());
+                getLogger().warning("Could not backup old config.yml: " + e.getMessage());
             }
         } else {
             getConfig().options().copyDefaults(true);
             saveConfig();
         }
+    }
+
+    public void loadLanguageFiles() {
+        saveDefaultLangResource("lang/messages_vi.yml");
+        saveDefaultLangResource("lang/messages_en.yml");
+
+        String configured = getConfig().getString("language", "vi");
+        if (configured == null) configured = "vi";
+        configured = configured.toLowerCase(Locale.ROOT).trim();
+        if (!configured.equals("vi") && !configured.equals("en")) {
+            configured = "vi";
+        }
+        this.currentLang = configured;
+
+        File langFile = new File(getDataFolder(), "lang/messages_" + currentLang + ".yml");
+        YamlConfiguration loaded = YamlConfiguration.loadConfiguration(langFile);
+        try (InputStream defStream = getResource("lang/messages_" + currentLang + ".yml")) {
+            if (defStream != null) {
+                YamlConfiguration defConfig = YamlConfiguration.loadConfiguration(
+                        new InputStreamReader(defStream, StandardCharsets.UTF_8));
+                loaded.setDefaults(defConfig);
+                loaded.options().copyDefaults(true);
+                try {
+                    loaded.save(langFile);
+                } catch (IOException ignored) {
+                }
+            }
+        } catch (IOException ignored) {
+        }
+        this.langConfig = loaded;
+    }
+
+    private void saveDefaultLangResource(String resourcePath) {
+        File outFile = new File(getDataFolder(), resourcePath);
+        if (!outFile.exists()) {
+            outFile.getParentFile().mkdirs();
+            saveResource(resourcePath, false);
+        }
+    }
+
+    public boolean setLanguage(String lang) {
+        if (lang == null) return false;
+        String norm = lang.toLowerCase(Locale.ROOT).trim();
+        if (norm.equals("vietnamese") || norm.equals("vn")) norm = "vi";
+        if (norm.equals("english") || norm.equals("eng")) norm = "en";
+        if (!norm.equals("vi") && !norm.equals("en")) {
+            return false;
+        }
+        getConfig().set("language", norm);
+        saveConfig();
+        loadLanguageFiles();
+
+        if (this.shopManager != null) {
+            this.shopManager.loadConfigData();
+            this.shopManager.recalculateFlashSalePrices();
+            String langLabel = norm.equals("vi") ? "Tiếng Việt (vi)" : "English (en)";
+            String notice = getMessage("lang-gui-closed",
+                    "&eNgôn ngữ cửa hàng vừa được đổi sang &b%lang%&e. Vui lòng mở lại &f/shop&e!")
+                    .replace("%lang%", langLabel);
+            this.shopManager.closeAllShopMenusSafely(notice);
+        }
+        return true;
+    }
+
+    public String getCurrentLang() {
+        return currentLang;
+    }
+
+    public String tr(String path, String fallback) {
+        if (langConfig != null && langConfig.contains(path)) {
+            return langConfig.getString(path, fallback);
+        }
+        return fallback;
+    }
+
+    public List<String> trList(String path) {
+        if (langConfig != null && langConfig.contains(path)) {
+            return langConfig.getStringList(path);
+        }
+        return Collections.emptyList();
+    }
+
+    public String getPrefix() {
+        return color(tr("prefix", "&#F59E0B&lKwokkuShop &8» &r"));
+    }
+
+    public String getMessage(String key, String fallback) {
+        return getPrefix() + color(tr("messages." + key, fallback));
     }
 
     private void initMoneyFormat() {
@@ -120,7 +245,9 @@ public class KwokkuShop extends JavaPlugin {
 
     public void reloadPlugin() {
         reloadConfig();
+        loadLanguageFiles();
         this.shopManager.loadConfigData();
+        this.shopManager.recalculateFlashSalePrices();
     }
 
     public Economy getEconomy() {
@@ -158,14 +285,6 @@ public class KwokkuShop extends JavaPlugin {
         boolean suffix = getConfig().getBoolean("currency-suffix", false);
         String formatted = moneyFormat.format(amount);
         return suffix ? (formatted + symbol) : (symbol + formatted);
-    }
-
-    public String getPrefix() {
-        return color(getConfig().getString("prefix", "&#F59E0B&lKwokkuShop &8» &r"));
-    }
-
-    public String getMessage(String key, String fallback) {
-        return getPrefix() + color(getConfig().getString("messages." + key, fallback));
     }
 
     public void playSound(Player player, Sound sound, float volume, float pitch) {
@@ -206,13 +325,12 @@ public class KwokkuShop extends JavaPlugin {
                         String remote = matcher.group(1);
                         if (!remote.equalsIgnoreCase(currentVersion) && isNewerVersion(remote, currentVersion)) {
                             this.latestModrinthVersion = remote;
-                            getLogger().info("Da co ban cap nhat moi KwokkuShop v" + remote
-                                    + " tren Modrinth: https://modrinth.com/plugin/" + slug);
+                            getLogger().info("New version available: KwokkuShop v" + remote
+                                    + " on Modrinth: https://modrinth.com/plugin/" + slug);
                         }
                     }
                 }
             } catch (Exception ignored) {
-                // Bo qua neu server khong co ket noi mang hoac Modrinth tam gian doan
             }
         });
     }
