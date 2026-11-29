@@ -1,4 +1,4 @@
-o# KwokkuShop v1.0.0
+ KwokkuShop v1.0.0
 
 Plugin Shop & Sell GUI hỗ trợ **Vault** dành cho **Paper / Purpur 1.21.x**.
 
