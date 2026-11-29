@@ -1,29 +1,29 @@
 name: KwokkuShop
-version: '1.1.0'
+version: '1.2.2'
 main: vn.kwokku.shop.KwokkuShop
 api-version: '1.21'
 author: kwokku
 website: https://modrinth.com/plugin/kwokkushop
 depend: [Vault]
-description: Plugin Shop & Sell GUI giao diện hiện đại, hỗ trợ Vault cho Paper 1.21.x
+description: Modern bilingual (EN/VI) Shop & Sell GUI plugin with Hourly Flash Sales, global multipliers, in-game item/category editors & Vault support for Paper 1.21.x
 
 commands:
   shop:
-    description: Mở cửa hàng, mở nhanh danh mục, tìm kiếm vật phẩm hoặc tải lại cấu hình
-    usage: /shop [danh_muc|search|reload]
+    description: Open shop, browse flash sales, search, switch language, or manage categories and items
+    usage: /shop [category|flashsale|search|lang|additem|edititem|editcat|delitem|editor|reload]
     permission: kwokkushop.use
   sell:
-    description: Bán vật phẩm qua rương GUI, trên tay, toàn bộ túi đồ hoặc xem giá
+    description: Sell items via GUI chest, held hand, full inventory, or check prices
     usage: /sell <gui|hand|all|price>
     permission: kwokkushop.sell
 
 permissions:
   kwokkushop.use:
-    description: Cho phép mở /shop và tìm kiếm vật phẩm
+    description: Allow opening /shop, flash sales, and searching items
     default: true
   kwokkushop.sell:
-    description: Cho phép dùng /sell
+    description: Allow using /sell commands
     default: true
   kwokkushop.admin:
-    description: Cho phép dùng /shop reload và nhận thông báo cập nhật
+    description: Allow managing shop items/categories, resetting flash sales, switching language, and reloading config
     default: op
