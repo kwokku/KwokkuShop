@@ -1,199 +1,517 @@
 # ==============================================================================
-# KwokkuShop v1.0.0 - Cấu hình Shop & Sell (Paper 1.21.x + Vault)
+# KwokkuShop v1.1.0 - Cấu hình Shop & Sell GUI (Paper 1.21.x + Vault)
+# Hỗ trợ mã màu truyền thống (&a, &l...) và mã màu Hex (&#F59E0B, &#38BDF8...)
 # ==============================================================================
 
-prefix: "&8[&6KwokkuShop&8] &r"
+config-version: 2
+
+prefix: "&#F59E0B&lKwokkuShop &8» &r"
 currency-symbol: "$"
+currency-suffix: false
+
+update-checker:
+  enabled: true
+  modrinth-slug: "kwokkushop"
+
+sounds:
+  enabled: true
+
+sell:
+  # Tự động bỏ qua vật phẩm đã đổi tên hoặc có phù phép để tránh bán nhầm đồ xịn
+  ignore-renamed-or-enchanted: true
+
+sell-gui:
+  # true = Đóng rương sẽ tự bán đồ hợp lệ | false = Đóng rương sẽ trả đồ lại túi (chỉ bán khi bấm nút Xác Nhận)
+  sell-on-close: true
+
+gui:
+  main-title: "&#F59E0B&lCửa Hàng Máy Chủ"
+  sell-title: "&#22C55E&lRương Bán Đồ Nhanh"
+  # true = Bấm vào vật phẩm mở bảng chọn số lượng (1 / 16 / 64 / Bán hết) - rất tiện cho cả PC & Mobile
+  # false = Mua/bán trực tiếp bằng chuột trái/phải ngay trong danh mục
+  confirm-menu: true
+  # Màu kính viền và kính điểm nhấn ở 4 góc
+  border-material: BLACK_STAINED_GLASS_PANE
+  accent-material: CYAN_STAINED_GLASS_PANE
 
 messages:
   no-permission: "&cBạn không có quyền thực hiện lệnh này!"
   player-only: "&cLệnh này chỉ dùng được trong game!"
   reloaded: "&aĐã tải lại cấu hình KwokkuShop thành công!"
   not-enough-money: "&cBạn không đủ tiền! Cần &e%price%&c."
-  inventory-full: "&cTúi đồ của bạn đã đầy!"
+  inventory-full: "&cTúi đồ của bạn không đủ chỗ trống!"
+  cannot-buy: "&cVật phẩm này hiện không mở bán!"
+  cannot-sell: "&cCửa hàng không thu mua vật phẩm này!"
   bought: "&aĐã mua &e%amount%x %item% &avới giá &e%price%&a."
   nothing-to-sell: "&eKhông có vật phẩm nào có thể bán được."
+  protected-item: "&cVật phẩm đã đổi tên hoặc phù phép được bảo vệ, không thể bán nhanh!"
   sold-item: "&aĐã bán &e%amount%x %item% &anhận được &e%price%&a."
   sold-summary: "&aĐã bán tổng cộng &e%amount% vật phẩm &anhận được &e%price%&a!"
   sell-gui-returned: "&eCác vật phẩm không có trong bảng giá đã được trả lại túi đồ."
+  sell-gui-cancelled: "&eĐã hủy bán và hoàn trả toàn bộ vật phẩm về túi đồ."
+  search-empty: "&cKhông tìm thấy vật phẩm nào khớp với &e%query%&c."
 
-gui:
-  main-title: "&8Cửa Hàng Máy Chủ"
-  main-rows: 3
-  sell-title: "&8Kéo Thả Đồ Vào Đây Để Bán"
-  sell-rows: 4
-  back-button:
-    material: ARROW
-    name: "&c« Quay lại danh mục"
-    lore:
-      - "&7Bấm để trở về menu chính"
-
-# Danh sách các danh mục trong /shop
+# ==============================================================================
+# Danh sách danh mục (Menu chính có 5 hàng: khuyến nghị đặt slot trong 10..16 và 19..25)
+# Các danh mục con tự động sắp xếp vật phẩm và phân trang nếu có hơn 28 món!
+# ==============================================================================
 categories:
   minerals:
     slot: 11
     icon: DIAMOND
-    name: "&bKhoáng Sản & Quặng"
-    title: "&8Shop » Khoáng Sản"
-    rows: 4
+    name: "&#38BDF8&lKhoáng Sản & Quặng"
+    title: "&#38BDF8Shop &8» &fKhoáng Sản"
     lore:
-      - "&7Mua bán than, sắt, vàng, kim cương..."
-      - "&eBấm để mở danh mục"
+      - "&7Than, sắt, vàng, kim cương,"
+      - "&7ngọc lục bảo và phế liệu Netherite."
     items:
       coal:
-        slot: 10
         material: COAL
+        name: "&fThan Đá"
         buy: 15.0
         sell: 5.0
+      copper_ingot:
+        material: COPPER_INGOT
+        name: "&#F97316Phôi Đồng"
+        buy: 20.0
+        sell: 7.0
       raw_iron:
-        slot: 11
         material: RAW_IRON
+        name: "&fSắt Thô"
         buy: 35.0
         sell: 12.0
       iron_ingot:
-        slot: 12
         material: IRON_INGOT
+        name: "&fPhôi Sắt"
         buy: 50.0
         sell: 18.0
       gold_ingot:
-        slot: 13
         material: GOLD_INGOT
+        name: "&6Phôi Vàng"
         buy: 80.0
         sell: 28.0
       redstone:
-        slot: 14
         material: REDSTONE
+        name: "&cBụi Redstone"
         buy: 20.0
         sell: 6.0
       lapis_lazuli:
-        slot: 15
         material: LAPIS_LAZULI
+        name: "&9Ngọc Lưu Ly"
         buy: 25.0
         sell: 8.0
+      amethyst_shard:
+        material: AMETHYST_SHARD
+        name: "&dMảnh Thạch Anh Tím"
+        buy: 40.0
+        sell: 14.0
+      quartz:
+        material: QUARTZ
+        name: "&fThạch Anh Nether"
+        buy: 22.0
+        sell: 8.0
       diamond:
-        slot: 16
         material: DIAMOND
+        name: "&bKim Cương"
         buy: 350.0
         sell: 120.0
       emerald:
-        slot: 20
         material: EMERALD
+        name: "&aNgọc Lục Bảo"
         buy: 280.0
         sell: 95.0
       ancient_debris:
-        slot: 22
         material: ANCIENT_DEBRIS
+        name: "&#B45309Mảnh Vỡ Cổ Đại"
         buy: 1800.0
         sell: 650.0
+      netherite_ingot:
+        material: NETHERITE_INGOT
+        name: "&#78716CPhôi Netherite"
+        buy: 7500.0
+        sell: 2600.0
 
   farming:
     slot: 13
     icon: WHEAT
-    name: "&aNông Sản & Thực Phẩm"
-    title: "&8Shop » Nông Sản"
-    rows: 4
+    name: "&#22C55E&lNông Sản & Thực Phẩm"
+    title: "&#22C55EShop &8» &fNông Sản"
     lore:
-      - "&7Bán nông sản thu hoạch hoặc mua thức ăn"
-      - "&eBấm để mở danh mục"
+      - "&7Thu mua nông sản thu hoạch"
+      - "&7và cung cấp thực phẩm sinh tồn."
     items:
       wheat:
-        slot: 10
         material: WHEAT
+        name: "&eLúa Mì"
         buy: 12.0
         sell: 4.5
       carrot:
-        slot: 11
         material: CARROT
+        name: "&6Cà Rốt"
         buy: 10.0
         sell: 3.5
       potato:
-        slot: 12
         material: POTATO
+        name: "&eKhoai Tây"
         buy: 10.0
         sell: 3.5
       beetroot:
-        slot: 13
         material: BEETROOT
+        name: "&cCủ Dền"
         buy: 12.0
         sell: 4.0
       sugar_cane:
-        slot: 14
         material: SUGAR_CANE
+        name: "&aCây Mía"
         buy: 14.0
         sell: 5.0
+      bamboo:
+        material: BAMBOO
+        name: "&aCây Tre"
+        buy: 6.0
+        sell: 2.0
       melon_slice:
-        slot: 15
         material: MELON_SLICE
+        name: "&aLát Dưa Hấu"
         buy: 8.0
         sell: 2.5
       pumpkin:
-        slot: 16
         material: PUMPKIN
+        name: "&6Bí Ngô"
         buy: 18.0
         sell: 6.0
+      cocoa_beans:
+        material: COCOA_BEANS
+        name: "&#92400EHạt Ca Cao"
+        buy: 15.0
+        sell: 5.0
+      nether_wart:
+        material: NETHER_WART
+        name: "&cBướu Địa Ngục"
+        buy: 24.0
+        sell: 8.0
       cooked_beef:
-        slot: 21
         material: COOKED_BEEF
+        name: "&6Thịt Bò Nướng"
         buy: 25.0
         sell: 8.0
+      cooked_porkchop:
+        material: COOKED_PORKCHOP
+        name: "&6Thịt Heo Nướng"
+        buy: 25.0
+        sell: 8.0
+      golden_carrot:
+        material: GOLDEN_CARROT
+        name: "&eCà Rốt Vàng"
+        buy: 65.0
+        sell: 20.0
       golden_apple:
-        slot: 23
         material: GOLDEN_APPLE
+        name: "&eTáo Vàng"
         buy: 450.0
         sell: 140.0
 
   blocks:
     slot: 15
     icon: OAK_LOG
-    name: "&6Khối Xây Dựng & Gỗ"
-    title: "&8Shop » Khối Xây Dựng"
-    rows: 4
+    name: "&#F59E0B&lKhối Xây Dựng & Gỗ"
+    title: "&#F59E0BShop &8» &fKhối Xây Dựng"
     lore:
-      - "&7Gỗ, đá, kính và vật liệu trang trí"
-      - "&eBấm để mở danh mục"
+      - "&7Các loại gỗ, đá xây dựng,"
+      - "&7kính và khối đèn trang trí."
     items:
       oak_log:
-        slot: 10
         material: OAK_LOG
+        name: "&6Gỗ Sồi"
         buy: 16.0
         sell: 5.0
       spruce_log:
-        slot: 11
         material: SPRUCE_LOG
+        name: "&#78350FGỗ Vân Sam"
         buy: 16.0
         sell: 5.0
       birch_log:
-        slot: 12
         material: BIRCH_LOG
+        name: "&fGỗ Bạch Dương"
         buy: 16.0
         sell: 5.0
+      dark_oak_log:
+        material: DARK_OAK_LOG
+        name: "&#451A03Gỗ Sồi Đậm"
+        buy: 18.0
+        sell: 6.0
+      cherry_log:
+        material: CHERRY_LOG
+        name: "&#F472B6Gỗ Anh Đào"
+        buy: 22.0
+        sell: 7.0
       cobblestone:
-        slot: 13
         material: COBBLESTONE
+        name: "&7Đá Cuội"
         buy: 4.0
         sell: 1.0
+      deepslate:
+        material: DEEPSLATE
+        name: "&8Đá Phiến Sâu"
+        buy: 6.0
+        sell: 1.5
       stone_bricks:
-        slot: 14
         material: STONE_BRICKS
+        name: "&7Gạch Đá"
         buy: 10.0
         sell: 2.5
       glass:
-        slot: 15
         material: GLASS
+        name: "&fKhối Kính"
         buy: 12.0
         sell: 3.0
+      white_wool:
+        material: WHITE_WOOL
+        name: "&fLen Trắng"
+        buy: 15.0
+        sell: 4.0
+      terracotta:
+        material: TERRACOTTA
+        name: "&#D97706Đất Nung"
+        buy: 14.0
+        sell: 4.0
       quartz_block:
-        slot: 16
         material: QUARTZ_BLOCK
+        name: "&fKhối Thạch Anh"
         buy: 45.0
         sell: 15.0
+      glowstone:
+        material: GLOWSTONE
+        name: "&eĐá Phát Sáng"
+        buy: 60.0
+        sell: 18.0
       sea_lantern:
-        slot: 21
         material: SEA_LANTERN
+        name: "&bĐèn Biển"
         buy: 90.0
         sell: 25.0
       obsidian:
-        slot: 23
         material: OBSIDIAN
+        name: "&5Hắc Diện Thạch"
         buy: 120.0
         sell: 35.0
+      crying_obsidian:
+        material: CRYING_OBSIDIAN
+        name: "&dHắc Diện Thạch Khóc"
+        buy: 260.0
+        sell: 80.0
+
+  mobdrops:
+    slot: 20
+    icon: ENDER_PEARL
+    name: "&#A855F7&lChiến Lợi Phẩm Quái"
+    title: "&#A855F7Shop &8» &fĐồ Quái Vật"
+    lore:
+      - "&7Bán đồ farm từ quái vật:"
+      - "&7xương, thuốc súng, ngọc Ender..."
+    items:
+      rotten_flesh:
+        material: ROTTEN_FLESH
+        name: "&2Thịt Thối"
+        buy: 10.0
+        sell: 3.0
+      bone:
+        material: BONE
+        name: "&fXương"
+        buy: 18.0
+        sell: 6.0
+      string:
+        material: STRING
+        name: "&fTơ Nhện"
+        buy: 16.0
+        sell: 5.0
+      spider_eye:
+        material: SPIDER_EYE
+        name: "&4Mắt Nhện"
+        buy: 20.0
+        sell: 6.0
+      gunpowder:
+        material: GUNPOWDER
+        name: "&7Thuốc Súng"
+        buy: 30.0
+        sell: 10.0
+      leather:
+        material: LEATHER
+        name: "&#B45309Da Thuộc"
+        buy: 28.0
+        sell: 9.0
+      slime_ball:
+        material: SLIME_BALL
+        name: "&aBóng Nhầy Slime"
+        buy: 45.0
+        sell: 15.0
+      ender_pearl:
+        material: ENDER_PEARL
+        name: "&3Ngọc Ender"
+        buy: 75.0
+        sell: 25.0
+      blaze_rod:
+        material: BLAZE_ROD
+        name: "&6Que Quỷ Lửa"
+        buy: 110.0
+        sell: 38.0
+      magma_cream:
+        material: MAGMA_CREAM
+        name: "&6Kem Mắc Ma"
+        buy: 65.0
+        sell: 20.0
+      ghast_tear:
+        material: GHAST_TEAR
+        name: "&fNước Mắt Ghast"
+        buy: 180.0
+        sell: 60.0
+      phantom_membrane:
+        material: PHANTOM_MEMBRANE
+        name: "&7Màng Bóng Ma"
+        buy: 140.0
+        sell: 45.0
+
+  redstone:
+    slot: 22
+    icon: REDSTONE_BLOCK
+    name: "&#EF4444&lRedstone & Cơ Khí"
+    title: "&#EF4444Shop &8» &fRedstone"
+    lore:
+      - "&7Linh kiện máy farm tự động:"
+      - "&7piston, phễu, máy theo dõi..."
+    items:
+      redstone_block:
+        material: REDSTONE_BLOCK
+        name: "&cKhối Redstone"
+        buy: 170.0
+        sell: 50.0
+      redstone_torch:
+        material: REDSTONE_TORCH
+        name: "&cĐuốc Redstone"
+        buy: 25.0
+        sell: 7.0
+      repeater:
+        material: REPEATER
+        name: "&cBộ Lặp Redstone"
+        buy: 65.0
+        sell: 20.0
+      comparator:
+        material: COMPARATOR
+        name: "&cBộ So Sánh"
+        buy: 90.0
+        sell: 28.0
+      piston:
+        material: PISTON
+        name: "&7Piston"
+        buy: 85.0
+        sell: 25.0
+      sticky_piston:
+        material: STICKY_PISTON
+        name: "&aPiston Dính"
+        buy: 130.0
+        sell: 40.0
+      observer:
+        material: OBSERVER
+        name: "&8Khối Theo Dõi"
+        buy: 120.0
+        sell: 35.0
+      hopper:
+        material: HOPPER
+        name: "&7Phễu (Hopper)"
+        buy: 260.0
+        sell: 80.0
+      dropper:
+        material: DROPPER
+        name: "&7Máy Thả"
+        buy: 45.0
+        sell: 12.0
+      dispenser:
+        material: DISPENSER
+        name: "&7Máy Bắn"
+        buy: 65.0
+        sell: 18.0
+      slime_block:
+        material: SLIME_BLOCK
+        name: "&aKhối Slime"
+        buy: 380.0
+        sell: 120.0
+      honey_block:
+        material: HONEY_BLOCK
+        name: "&6Khối Mật Ong"
+        buy: 380.0
+        sell: 120.0
+
+  utilities:
+    slot: 24
+    icon: ENCHANTING_TABLE
+    name: "&#EC4899&lTiện Ích & Hiếm"
+    title: "&#EC4899Shop &8» &fTiện Ích"
+    lore:
+      - "&7Vật phẩm hỗ trợ sinh tồn:"
+      - "&7hộp Shulker, chai kinh nghiệm, yên..."
+    items:
+      torch:
+        material: TORCH
+        name: "&eĐuốc"
+        buy: 6.0
+        sell: 1.5
+      lantern:
+        material: LANTERN
+        name: "&6Đèn Lồng"
+        buy: 45.0
+        sell: 12.0
+      chest:
+        material: CHEST
+        name: "&6Rương Gỗ"
+        buy: 35.0
+        sell: 10.0
+      bookshelf:
+        material: BOOKSHELF
+        name: "&6Kệ Sách"
+        buy: 95.0
+        sell: 28.0
+      anvil:
+        material: ANVIL
+        name: "&7Cái Đe"
+        buy: 1400.0
+        sell: 400.0
+      ender_chest:
+        material: ENDER_CHEST
+        name: "&5Rương Ender"
+        buy: 1200.0
+        sell: 350.0
+      shulker_box:
+        material: SHULKER_BOX
+        name: "&dHộp Shulker"
+        buy: 3500.0
+        sell: 1000.0
+      experience_bottle:
+        material: EXPERIENCE_BOTTLE
+        name: "&aChai Kinh Nghiệm"
+        buy: 150.0
+        sell: 40.0
+      name_tag:
+        material: NAME_TAG
+        name: "&fThẻ Tên"
+        buy: 450.0
+        sell: 120.0
+      saddle:
+        material: SADDLE
+        name: "&6Yên Cưỡi"
+        buy: 550.0
+        sell: 150.0
+      lead:
+        material: LEAD
+        name: "&eDây Dắt"
+        buy: 95.0
+        sell: 25.0
+      totem_of_undying:
+        material: TOTEM_OF_UNDYING
+        name: "&e&lVật Tổ Bất Tử"
+        buy: 15000.0
+        sell: 4500.0
+      elytra:
+        material: ELYTRA
+        name: "&d&lCánh Cứng Elytra"
+        buy: 45000.0
+        sell: 12000.0

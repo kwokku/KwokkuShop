@@ -1,28 +1,29 @@
 name: KwokkuShop
-version: '1.0.0'
+version: '1.1.0'
 main: vn.kwokku.shop.KwokkuShop
 api-version: '1.21'
 author: kwokku
+website: https://modrinth.com/plugin/kwokkushop
 depend: [Vault]
-description: Plugin Shop & Sell GUI nhẹ, hỗ trợ Vault cho Paper 1.21.x
+description: Plugin Shop & Sell GUI giao diện hiện đại, hỗ trợ Vault cho Paper 1.21.x
 
 commands:
   shop:
-    description: Mở cửa hàng mua vật phẩm hoặc tải lại cấu hình
-    usage: /shop [reload]
+    description: Mở cửa hàng, mở nhanh danh mục, tìm kiếm vật phẩm hoặc tải lại cấu hình
+    usage: /shop [danh_muc|search|reload]
     permission: kwokkushop.use
   sell:
-    description: Bán vật phẩm trên tay, toàn bộ túi đồ hoặc qua giao diện rương
-    usage: /sell <hand|all|gui>
+    description: Bán vật phẩm qua rương GUI, trên tay, toàn bộ túi đồ hoặc xem giá
+    usage: /sell <gui|hand|all|price>
     permission: kwokkushop.sell
 
 permissions:
   kwokkushop.use:
-    description: Cho phép mở /shop
+    description: Cho phép mở /shop và tìm kiếm vật phẩm
     default: true
   kwokkushop.sell:
     description: Cho phép dùng /sell
     default: true
   kwokkushop.admin:
-    description: Cho phép dùng /shop reload
+    description: Cho phép dùng /shop reload và nhận thông báo cập nhật
     default: op
