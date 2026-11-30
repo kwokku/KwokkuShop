@@ -61,6 +61,8 @@ public class SellCommand implements CommandExecutor, TabCompleter, Listener {
             double total = manager.getEffectiveSellPrice(si) * amt;
             player.getInventory().setItemInMainHand(null);
             plugin.getEconomy().depositPlayer(player, total);
+            manager.recordSellVolume(si.id, amt);
+            manager.logTransaction(player, false, amt, si, total);
             manager.playSound(player, "entity.experience_orb.pickup", 1.0f, 1.3f);
             String name = manager.color(manager.getCurrentLang().equals("en") ? si.nameEn : si.nameVi);
             player.sendMessage(manager.msg("messages.prefix") + manager.msg("messages.sold-success")
@@ -70,9 +72,67 @@ public class SellCommand implements CommandExecutor, TabCompleter, Listener {
             return true;
         }
 
+        if (sub.equals("type")) {
+            ShopManager.ShopItem targetItem = null;
+            if (args.length >= 2) {
+                String query = String.join(" ", Arrays.copyOfRange(args, 1, args.length)).toLowerCase(Locale.ROOT);
+                Material directMat = manager.resolveMaterial(query.replace(" ", "_"));
+                if (directMat != null) {
+                    targetItem = manager.findSellableByMaterial(directMat);
+                }
+                if (targetItem == null) {
+                    for (ShopManager.ShopItem si : manager.getAllItems().values()) {
+                        if (si.sellPrice > 0 && (si.id.equalsIgnoreCase(query)
+                                || si.nameVi.toLowerCase(Locale.ROOT).contains(query)
+                                || si.nameEn.toLowerCase(Locale.ROOT).contains(query))) {
+                            targetItem = si;
+                            break;
+                        }
+                    }
+                }
+            } else {
+                ItemStack hand = player.getInventory().getItemInMainHand();
+                if (hand.getType() != Material.AIR) {
+                    targetItem = manager.findSellableByMaterial(hand.getType());
+                }
+            }
+
+            if (targetItem == null || targetItem.material == null || manager.getEffectiveSellPrice(targetItem) <= 0) {
+                player.sendMessage(manager.msg("messages.prefix") + manager.msg("messages.no-item-to-sell"));
+                return true;
+            }
+
+            int totalSoldCount = 0;
+            ItemStack[] contents = player.getInventory().getStorageContents();
+            for (int i = 0; i < contents.length; i++) {
+                ItemStack is = contents[i];
+                if (is != null && is.getType() == targetItem.material && isSellable(is)) {
+                    totalSoldCount += is.getAmount();
+                    contents[i] = null;
+                }
+            }
+            if (totalSoldCount <= 0) {
+                player.sendMessage(manager.msg("messages.prefix") + manager.msg("messages.no-item-to-sell"));
+                return true;
+            }
+            double totalMoney = manager.getEffectiveSellPrice(targetItem) * totalSoldCount;
+            player.getInventory().setStorageContents(contents);
+            plugin.getEconomy().depositPlayer(player, totalMoney);
+            manager.recordSellVolume(targetItem.id, totalSoldCount);
+            manager.logTransaction(player, false, totalSoldCount, targetItem, totalMoney);
+            manager.playSound(player, "entity.experience_orb.pickup", 1.0f, 1.4f);
+            String name = manager.color(manager.getCurrentLang().equals("en") ? targetItem.nameEn : targetItem.nameVi);
+            player.sendMessage(manager.msg("messages.prefix") + manager.msg("messages.sold-success")
+                    .replace("%amount%", String.valueOf(totalSoldCount))
+                    .replace("%item%", name)
+                    .replace("%price%", manager.formatMoney(totalMoney)));
+            return true;
+        }
+
         if (sub.equals("all")) {
             double total = 0;
             int count = 0;
+            Map<ShopManager.ShopItem, Integer> soldBatches = new LinkedHashMap<>();
             ItemStack[] contents = player.getInventory().getStorageContents();
             for (int i = 0; i < contents.length; i++) {
                 ItemStack is = contents[i];
@@ -81,8 +141,10 @@ public class SellCommand implements CommandExecutor, TabCompleter, Listener {
                 if (si == null) continue;
                 double price = manager.getEffectiveSellPrice(si);
                 if (price <= 0) continue;
-                total += price * is.getAmount();
-                count += is.getAmount();
+                int amt = is.getAmount();
+                total += price * amt;
+                count += amt;
+                soldBatches.merge(si, amt, Integer::sum);
                 contents[i] = null;
             }
             if (count <= 0) {
@@ -91,6 +153,13 @@ public class SellCommand implements CommandExecutor, TabCompleter, Listener {
             }
             player.getInventory().setStorageContents(contents);
             plugin.getEconomy().depositPlayer(player, total);
+            for (Map.Entry<ShopManager.ShopItem, Integer> entry : soldBatches.entrySet()) {
+                ShopManager.ShopItem si = entry.getKey();
+                int amt = entry.getValue();
+                double batchMoney = manager.getEffectiveSellPrice(si) * amt;
+                manager.recordSellVolume(si.id, amt);
+                manager.logTransaction(player, false, amt, si, batchMoney);
+            }
             manager.playSound(player, "entity.experience_orb.pickup", 1.0f, 1.4f);
             player.sendMessage(manager.msg("messages.prefix") + manager.msg("messages.sell-gui-total")
                     .replace("%price%", manager.formatMoney(total)));
@@ -124,8 +193,6 @@ public class SellCommand implements CommandExecutor, TabCompleter, Listener {
             pane.setItemMeta(pm);
         }
 
-        // Bố cục hàng đáy chuẩn 5 nút xen kẽ kính xám:
-        // 45: Mũi tên (Quay lại Shop) | 47: Bê tông đỏ (Trả đồ) | 49: Đầu người chơi (Ví & Dự kiến) | 51: Bê tông xám/xanh (Xác nhận bán) | 53: Barrier (Đóng)
         inv.setItem(45, manager.createNavButton(Material.ARROW, manager.msg("gui.sell-back-shop"), "SELL_BACK_SHOP"));
         inv.setItem(46, pane);
         inv.setItem(47, buildCancelButton());
@@ -275,12 +342,15 @@ public class SellCommand implements CommandExecutor, TabCompleter, Listener {
 
     private void processSellInventory(Player player, Inventory inv, boolean silentIfEmpty) {
         double total = 0;
+        Map<ShopManager.ShopItem, Integer> soldBatches = new LinkedHashMap<>();
         for (int i = 0; i < 45; i++) {
             ItemStack is = inv.getItem(i);
             if (is == null || is.getType() == Material.AIR) continue;
             ShopManager.ShopItem si = isSellable(is) ? manager.findSellableByMaterial(is.getType()) : null;
             if (si != null && manager.getEffectiveSellPrice(si) > 0) {
-                total += manager.getEffectiveSellPrice(si) * is.getAmount();
+                int amt = is.getAmount();
+                total += manager.getEffectiveSellPrice(si) * amt;
+                soldBatches.merge(si, amt, Integer::sum);
                 inv.setItem(i, null);
             } else {
                 inv.setItem(i, null);
@@ -290,6 +360,13 @@ public class SellCommand implements CommandExecutor, TabCompleter, Listener {
         }
         if (total > 0) {
             plugin.getEconomy().depositPlayer(player, total);
+            for (Map.Entry<ShopManager.ShopItem, Integer> entry : soldBatches.entrySet()) {
+                ShopManager.ShopItem si = entry.getKey();
+                int amt = entry.getValue();
+                double batchMoney = manager.getEffectiveSellPrice(si) * amt;
+                manager.recordSellVolume(si.id, amt);
+                manager.logTransaction(player, false, amt, si, batchMoney);
+            }
             manager.playSound(player, "entity.experience_orb.pickup", 1.0f, 1.4f);
             player.sendMessage(manager.msg("messages.prefix") + manager.msg("messages.sell-gui-total")
                     .replace("%price%", manager.formatMoney(total)));
@@ -334,7 +411,17 @@ public class SellCommand implements CommandExecutor, TabCompleter, Listener {
 
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
-        if (args.length == 1) return Arrays.asList("gui", "hand", "all", "price");
+        if (args.length == 1) {
+            return Arrays.asList("gui", "hand", "all", "type", "price");
+        }
+        if (args.length == 2 && args[0].equalsIgnoreCase("type")) {
+            String p = args[1].toLowerCase(Locale.ROOT);
+            List<String> out = new ArrayList<>();
+            for (ShopManager.ShopItem si : manager.getAllItems().values()) {
+                if (si.sellPrice > 0 && si.id.startsWith(p)) out.add(si.id);
+            }
+            return out;
+        }
         return Collections.emptyList();
     }
 

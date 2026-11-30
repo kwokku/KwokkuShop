@@ -89,7 +89,7 @@ public class ShopListener implements Listener {
             } else if (holder.type.equals("TRADE") && holder.data != null) {
                 ShopManager.ShopItem item = manager.getAllItems().get(holder.data);
                 if (item == null) return;
-                handleTradeAction(player, item, action);
+                handleTradeAction(player, item, action, holder);
             }
             return;
         }
@@ -100,9 +100,9 @@ public class ShopListener implements Listener {
             if (item == null || !manager.isItemSupportedForPlayer(player, item)) return;
 
             if (event.getClick() == ClickType.SHIFT_LEFT) {
-                handleTradeAction(player, item, "BUY_64");
+                handleTradeAction(player, item, "BUY_64", holder);
             } else if (event.getClick() == ClickType.SHIFT_RIGHT) {
-                handleTradeAction(player, item, "SELL_ALL");
+                handleTradeAction(player, item, "SELL_ALL", holder);
             } else {
                 manager.playSound(player, "ui.button.click", 0.8f, 1.2f);
                 manager.openTradeConfirmMenu(player, item);
@@ -172,7 +172,7 @@ public class ShopListener implements Listener {
         }
     }
 
-    private void handleTradeAction(Player player, ShopManager.ShopItem item, String action) {
+    private void handleTradeAction(Player player, ShopManager.ShopItem item, String action, ShopManager.ShopHolder holder) {
         if (plugin.getEconomy() == null) return;
         String itemName = manager.color(manager.getCurrentLang().equals("en") ? item.nameEn : item.nameVi);
 
@@ -180,6 +180,12 @@ public class ShopListener implements Listener {
             double unitPrice = manager.getEffectiveBuyPrice(item);
             if (unitPrice <= 0) return;
             int amount = Integer.parseInt(action.substring(4));
+            int maxBuy = plugin.getConfig().getInt("dynamic-economy.max-buy-per-transaction", 2304);
+            if (maxBuy > 0 && amount > maxBuy) {
+                manager.playSound(player, "entity.villager.no", 1.0f, 1.0f);
+                player.sendMessage(manager.msg("messages.prefix") + manager.msg("messages.max-purchase-limit").replace("%max%", String.valueOf(maxBuy)));
+                return;
+            }
             double total = unitPrice * amount;
 
             if (!plugin.getEconomy().has(player, total)) {
@@ -190,15 +196,21 @@ public class ShopListener implements Listener {
             plugin.getEconomy().withdrawPlayer(player, total);
             player.getInventory().addItem(new ItemStack(item.material, amount))
                     .values().forEach(leftover -> player.getWorld().dropItemNaturally(player.getLocation(), leftover));
+
+            manager.recordBuyVolume(item.id, amount);
+            manager.logTransaction(player, true, amount, item, total);
+
             manager.playSound(player, "entity.experience_orb.pickup", 1.0f, 1.2f);
             player.sendMessage(manager.msg("messages.prefix") + manager.msg("messages.bought-success")
                     .replace("%amount%", String.valueOf(amount))
                     .replace("%item%", itemName)
                     .replace("%price%", manager.formatMoney(total)));
+
+            refreshCurrentMenu(player, holder, item);
         } else if (action.startsWith("SELL_")) {
             double unitPrice = manager.getEffectiveSellPrice(item);
             if (unitPrice <= 0) return;
-            int owned = countMaterial(player, item.material);
+            int owned = manager.countCleanMaterial(player, item.material);
             if (owned <= 0) {
                 manager.playSound(player, "entity.villager.no", 1.0f, 1.0f);
                 player.sendMessage(manager.msg("messages.prefix") + manager.msg("messages.no-item-to-sell"));
@@ -208,20 +220,30 @@ public class ShopListener implements Listener {
             removeMaterial(player, item.material, toSell);
             double total = unitPrice * toSell;
             plugin.getEconomy().depositPlayer(player, total);
+
+            manager.recordSellVolume(item.id, toSell);
+            manager.logTransaction(player, false, toSell, item, total);
+
             manager.playSound(player, "entity.experience_orb.pickup", 1.0f, 1.4f);
             player.sendMessage(manager.msg("messages.prefix") + manager.msg("messages.sold-success")
                     .replace("%amount%", String.valueOf(toSell))
                     .replace("%item%", itemName)
                     .replace("%price%", manager.formatMoney(total)));
+
+            refreshCurrentMenu(player, holder, item);
         }
     }
 
-    private int countMaterial(Player player, Material mat) {
-        int count = 0;
-        for (ItemStack is : player.getInventory().getStorageContents()) {
-            if (is != null && is.getType() == mat && !is.hasItemMeta()) count += is.getAmount();
+    private void refreshCurrentMenu(Player player, ShopManager.ShopHolder holder, ShopManager.ShopItem item) {
+        if (holder.type.equals("TRADE")) {
+            manager.openTradeConfirmMenu(player, item);
+        } else if (holder.type.equals("CATEGORY") && holder.data != null) {
+            manager.openCategoryMenu(player, holder.data, holder.page);
+        } else if (holder.type.equals("FLASHSALE")) {
+            manager.openFlashSaleMenu(player);
+        } else if (holder.type.startsWith("SEARCH:")) {
+            manager.openSearchMenu(player, holder.type.substring(7), holder.page);
         }
-        return count;
     }
 
     private void removeMaterial(Player player, Material mat, int amount) {

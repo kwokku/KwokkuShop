@@ -42,6 +42,15 @@ public class ShopCommand implements CommandExecutor, TabCompleter {
             return true;
         }
 
+        if (sub.equals("history")) {
+            if (!(sender instanceof Player)) {
+                sender.sendMessage(manager.msg("messages.only-player"));
+                return true;
+            }
+            manager.sendHistoryMessage((Player) sender);
+            return true;
+        }
+
         if (sub.equals("search") && args.length >= 2) {
             if (!(sender instanceof Player)) {
                 sender.sendMessage(manager.msg("messages.only-player"));
@@ -74,6 +83,16 @@ public class ShopCommand implements CommandExecutor, TabCompleter {
             plugin.reloadConfig();
             manager.loadAll();
             sender.sendMessage(manager.msg("messages.prefix") + manager.msg("messages.reloaded"));
+
+            List<String> warnings = manager.validateConfig();
+            if (warnings.isEmpty()) {
+                sender.sendMessage(manager.msg("messages.prefix") + manager.msg("messages.config-check-ok"));
+            } else {
+                sender.sendMessage(manager.msg("messages.prefix") + manager.msg("messages.config-check-warn").replace("%count%", String.valueOf(warnings.size())));
+                for (String w : warnings) {
+                    sender.sendMessage(manager.color("&c  ▪ " + w));
+                }
+            }
             return true;
         }
 
@@ -108,6 +127,63 @@ public class ShopCommand implements CommandExecutor, TabCompleter {
                 return true;
             }
             manager.openEditorMenu((Player) sender, catId, 0, -1);
+            return true;
+        }
+
+        if (sub.equals("seticon") && args.length >= 2) {
+            if (!checkAdmin(sender)) return true;
+            if (!(sender instanceof Player)) {
+                sender.sendMessage(manager.msg("messages.only-player"));
+                return true;
+            }
+            Player player = (Player) sender;
+            String catId = args[1];
+            if (!manager.getCategories().containsKey(catId)) {
+                player.sendMessage(manager.msg("messages.prefix") + manager.msg("messages.category-not-found").replace("%category%", catId));
+                return true;
+            }
+            ItemStack hand = player.getInventory().getItemInMainHand();
+            if (hand.getType() == Material.AIR) {
+                player.sendMessage(manager.msg("messages.prefix") + manager.msg("messages.hold-item-first"));
+                return true;
+            }
+            String iconName = hand.getType().name();
+            plugin.getConfig().set("categories." + catId + ".icon", iconName);
+            plugin.saveConfig();
+            manager.loadAll();
+            player.sendMessage(manager.msg("messages.prefix") + manager.msg("messages.cat-icon-updated")
+                    .replace("%category%", catId)
+                    .replace("%icon%", iconName));
+            return true;
+        }
+
+        if (sub.equals("cloneitem") && args.length >= 3) {
+            if (!checkAdmin(sender)) return true;
+            String sourceId = args[1];
+            String targetId = args[2].toLowerCase(Locale.ROOT);
+            ShopManager.ShopItem src = manager.getAllItems().get(sourceId);
+            if (src == null) {
+                sender.sendMessage(manager.msg("messages.prefix") + manager.msg("messages.item-not-found").replace("%item%", sourceId));
+                return true;
+            }
+            if (manager.getAllItems().containsKey(targetId)) {
+                sender.sendMessage(manager.msg("messages.prefix") + manager.msg("messages.item-already-exists").replace("%item%", targetId));
+                return true;
+            }
+            String p = "categories." + src.categoryId + ".items." + targetId;
+            plugin.getConfig().set(p + ".material", src.materialName);
+            plugin.getConfig().set(p + ".buy", src.buyPrice);
+            plugin.getConfig().set(p + ".sell", src.sellPrice);
+            plugin.getConfig().set(p + ".name-vi", src.nameVi);
+            plugin.getConfig().set(p + ".name-en", src.nameEn);
+            if (src.minProtocol > 763) {
+                plugin.getConfig().set(p + ".min-protocol", src.minProtocol);
+            }
+            plugin.saveConfig();
+            manager.loadAll();
+            sender.sendMessage(manager.msg("messages.prefix") + manager.msg("messages.item-cloned")
+                    .replace("%source%", sourceId)
+                    .replace("%target%", targetId));
             return true;
         }
 
@@ -262,9 +338,9 @@ public class ShopCommand implements CommandExecutor, TabCompleter {
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         boolean isAdmin = sender.hasPermission("kwokkushop.admin");
         if (args.length == 1) {
-            List<String> list = new ArrayList<>(Arrays.asList("help", "search", "flashsale"));
+            List<String> list = new ArrayList<>(Arrays.asList("help", "history", "search", "flashsale"));
             if (isAdmin) {
-                list.addAll(Arrays.asList("lang", "reload", "additem", "edititem", "delitem", "editcat", "editor"));
+                list.addAll(Arrays.asList("lang", "reload", "additem", "cloneitem", "edititem", "delitem", "seticon", "editcat", "editor"));
             }
             return filterPrefix(list, args[0]);
         }
@@ -274,10 +350,10 @@ public class ShopCommand implements CommandExecutor, TabCompleter {
         if (args.length == 2) {
             if (sub.equals("lang")) return filterPrefix(Arrays.asList("vi", "en"), args[1]);
             if (sub.equals("flashsale")) return filterPrefix(Collections.singletonList("reset"), args[1]);
-            if (sub.equals("additem") || sub.equals("editcat") || sub.equals("editor")) {
+            if (sub.equals("additem") || sub.equals("editcat") || sub.equals("editor") || sub.equals("seticon")) {
                 return filterPrefix(new ArrayList<>(manager.getCategories().keySet()), args[1]);
             }
-            if (sub.equals("edititem") || sub.equals("delitem")) {
+            if (sub.equals("edititem") || sub.equals("delitem") || sub.equals("cloneitem")) {
                 return filterPrefix(new ArrayList<>(manager.getAllItems().keySet()), args[1]);
             }
         }

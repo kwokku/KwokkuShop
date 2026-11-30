@@ -24,7 +24,10 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -41,11 +44,18 @@ public class ShopManager {
     private final Map<String, ShopItem> allItems = new LinkedHashMap<>();
     private final Map<Material, ShopItem> materialIndex = new HashMap<>();
     private final Map<String, Double> activeFlashSales = new LinkedHashMap<>();
-    private long flashSaleEndTime = 0L;
 
+    // Cung & Cầu thị trường: giá trị dương (+) = player bán nhiều (cung dư -> giá bán giảm), âm (-) = player mua nhiều (cầu cao -> giá mua tăng)
+    private final Map<String, Integer> marketPressure = new ConcurrentHashMap<>();
+
+    // Lịch sử giao dịch gần nhất (tối đa 15 dòng/người chơi)
+    private final Map<UUID, Deque<String>> transactionHistory = new ConcurrentHashMap<>();
+
+    private long flashSaleEndTime = 0L;
     private FileConfiguration langConfig;
     private String currentLang = "vi";
 
+    private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("HH:mm:ss");
     private static final Pattern HEX_PATTERN = Pattern.compile("&#([A-Fa-f0-9]{6})");
     public static final int[] CONTENT_SLOTS = {
             10, 11, 12, 13, 14, 15, 16,
@@ -62,9 +72,6 @@ public class ShopManager {
         this.lockedKey = new NamespacedKey(plugin, "shop_locked_version");
     }
 
-    /**
-     * Tự động xử lý tên vật phẩm đổi ID giữa các phiên bản (vd: SCUTE <-> TURTLE_SCUTE ở 1.20.5+, GRASS <-> SHORT_GRASS ở 1.20.3+).
-     */
     public Material resolveMaterial(String rawName) {
         if (rawName == null || rawName.isEmpty()) return null;
         String upper = rawName.trim().toUpperCase(Locale.ROOT);
@@ -128,6 +135,48 @@ public class ShopManager {
         rotateFlashSales(false);
     }
 
+    public List<String> validateConfig() {
+        List<String> warnings = new ArrayList<>();
+        FileConfiguration cfg = plugin.getConfig();
+        ConfigurationSection catSec = cfg.getConfigurationSection("categories");
+        if (catSec == null || catSec.getKeys(false).isEmpty()) {
+            warnings.add("Missing or empty 'categories' section in config.yml");
+            return warnings;
+        }
+        Set<Integer> usedSlots = new HashSet<>();
+        for (String catId : catSec.getKeys(false)) {
+            ConfigurationSection c = catSec.getConfigurationSection(catId);
+            if (c == null) continue;
+            int slot = c.getInt("slot", -1);
+            if (slot == 31) {
+                warnings.add("Category '" + catId + "' uses slot 31 (reserved for Flash Sale Clock)");
+            } else if (!usedSlots.add(slot)) {
+                warnings.add("Duplicate category slot " + slot + " in category '" + catId + "'");
+            }
+            String iconName = c.getString("icon", "");
+            if (resolveMaterial(iconName) == null) {
+                warnings.add("Category '" + catId + "' has invalid icon material: " + iconName);
+            }
+            ConfigurationSection itemsSec = c.getConfigurationSection("items");
+            if (itemsSec != null) {
+                for (String itemId : itemsSec.getKeys(false)) {
+                    ConfigurationSection is = itemsSec.getConfigurationSection(itemId);
+                    if (is == null) continue;
+                    String matName = is.getString("material", "");
+                    if (resolveMaterial(matName) == null) {
+                        warnings.add("Item '" + itemId + "' in '" + catId + "' has unknown material: " + matName);
+                    }
+                    double buy = is.getDouble("buy", -1);
+                    double sell = is.getDouble("sell", -1);
+                    if (buy > 0 && sell > buy) {
+                        warnings.add("Item '" + itemId + "' has sell price (" + sell + ") higher than buy price (" + buy + ")");
+                    }
+                }
+            }
+        }
+        return warnings;
+    }
+
     public void loadLanguageFile(String lang) {
         String code = lang.equalsIgnoreCase("en") ? "en" : "vi";
         this.currentLang = code;
@@ -163,6 +212,14 @@ public class ShopManager {
                 existing.set("item-lore.click-guide", defaults.getStringList("item-lore.click-guide"));
                 changed = true;
             }
+            if (defaults.isList("help.player") && existing.getStringList("help.player").size() < defaults.getStringList("help.player").size()) {
+                existing.set("help.player", defaults.getStringList("help.player"));
+                changed = true;
+            }
+            if (defaults.isList("help.admin") && existing.getStringList("help.admin").size() < defaults.getStringList("help.admin").size()) {
+                existing.set("help.admin", defaults.getStringList("help.admin"));
+                changed = true;
+            }
 
             for (String key : defaults.getKeys(true)) {
                 if (!defaults.isConfigurationSection(key) && !existing.contains(key)) {
@@ -174,6 +231,341 @@ public class ShopManager {
                 existing.save(file);
             }
         } catch (IOException ignored) {}
+    }
+
+    // =========================================================================
+    // CUNG & CẦU ĐỘNG (DYNAMIC SUPPLY & DEMAND)
+    // =========================================================================
+
+    public void recordSellVolume(String itemId, int amount) {
+        if (!plugin.getConfig().getBoolean("dynamic-economy.enabled", true) || amount <= 0) return;
+        marketPressure.merge(itemId, amount, Integer::sum);
+    }
+
+    public void recordBuyVolume(String itemId, int amount) {
+        if (!plugin.getConfig().getBoolean("dynamic-economy.enabled", true) || amount <= 0) return;
+        marketPressure.merge(itemId, -amount, Integer::sum);
+    }
+
+    public void recoverMarketSupply() {
+        if (!plugin.getConfig().getBoolean("dynamic-economy.enabled", true)) return;
+        int recovery = Math.max(1, plugin.getConfig().getInt("dynamic-economy.recovery-items-per-minute", 32));
+        for (Map.Entry<String, Integer> entry : marketPressure.entrySet()) {
+            int val = entry.getValue();
+            if (val > 0) {
+                int next = Math.max(0, val - recovery);
+                if (next == 0) marketPressure.remove(entry.getKey());
+                else entry.setValue(next);
+            } else if (val < 0) {
+                int next = Math.min(0, val + recovery);
+                if (next == 0) marketPressure.remove(entry.getKey());
+                else entry.setValue(next);
+            }
+        }
+    }
+
+    public double getBaseBuyPrice(ShopItem item) {
+        if (item.buyPrice <= 0) return -1;
+        double mult = plugin.getConfig().getDouble("price-multiplier.buy", 1.0);
+        return Math.round((item.buyPrice * mult) * 100.0) / 100.0;
+    }
+
+    public double getBaseSellPrice(ShopItem item) {
+        if (item.sellPrice <= 0) return -1;
+        double mult = plugin.getConfig().getDouble("price-multiplier.sell", 1.0);
+        return Math.round((item.sellPrice * mult) * 100.0) / 100.0;
+    }
+
+    /**
+     * Giá mua hiện tại:
+     * - Ít mua -> chênh lệch ít; mua nhiều vượt ngưỡng -> tăng giá mua dần (hiển thị gạch ngang giá cũ).
+     * - Nếu đang Flash Sale -> ưu tiên áp dụng giảm giá Flash Sale.
+     */
+    public double getEffectiveBuyPrice(ShopItem item) {
+        double base = getBaseBuyPrice(item);
+        if (base <= 0) return -1;
+
+        double price = base;
+        if (plugin.getConfig().getBoolean("dynamic-economy.enabled", true)) {
+            int pressure = marketPressure.getOrDefault(item.id, 0);
+            int threshold = Math.max(1, plugin.getConfig().getInt("dynamic-economy.threshold-items", 192));
+            if (pressure < -threshold) {
+                int excess = (-pressure) - threshold;
+                int step = Math.max(1, plugin.getConfig().getInt("dynamic-economy.buy-step-items", 64));
+                double surgePerStep = plugin.getConfig().getDouble("dynamic-economy.buy-surge-per-step", 0.025);
+                double maxSurge = plugin.getConfig().getDouble("dynamic-economy.max-buy-surge", 0.50);
+                int steps = 1 + (excess / step);
+                double surge = Math.min(maxSurge, steps * surgePerStep);
+                price = base * (1.0 + surge);
+            }
+        }
+
+        Double disc = activeFlashSales.get(item.id);
+        if (disc != null) {
+            price = base * (1.0 - disc);
+        }
+
+        return Math.max(0.01, Math.round(price * 100.0) / 100.0);
+    }
+
+    /**
+     * Giá bán lại hiện tại:
+     * - Khi người chơi bán từ 3 stack (192 cái) trở lên -> giá bán bắt đầu giảm nhẹ & gạch giá cũ.
+     * - Không bao giờ giảm thấp hơn 10% giá gốc hoặc bằng 0.
+     */
+    public double getEffectiveSellPrice(ShopItem item) {
+        double base = getBaseSellPrice(item);
+        if (base <= 0) return -1;
+
+        double price = base;
+        if (plugin.getConfig().getBoolean("dynamic-economy.enabled", true)) {
+            int pressure = marketPressure.getOrDefault(item.id, 0);
+            int threshold = Math.max(1, plugin.getConfig().getInt("dynamic-economy.threshold-items", 192));
+            if (pressure >= threshold) {
+                int excess = pressure - threshold;
+                int step = Math.max(1, plugin.getConfig().getInt("dynamic-economy.sell-step-items", 64));
+                double dropPerStep = plugin.getConfig().getDouble("dynamic-economy.sell-drop-per-step", 0.03);
+                double maxDrop = plugin.getConfig().getDouble("dynamic-economy.max-sell-drop", 0.45);
+                int steps = 1 + (excess / step);
+                double drop = Math.min(maxDrop, steps * dropPerStep);
+                price = base * (1.0 - drop);
+            } else if (pressure <= -threshold) {
+                int excess = (-pressure) - threshold;
+                int step = Math.max(1, plugin.getConfig().getInt("dynamic-economy.sell-step-items", 64));
+                int steps = 1 + (excess / step);
+                double boost = Math.min(0.25, steps * 0.02);
+                price = base * (1.0 + boost);
+            }
+        }
+
+        // Đảm bảo không bao giờ phát sinh lỗ hổng mua rẻ hơn bán đắt
+        double currentBuy = getEffectiveBuyPrice(item);
+        if (currentBuy > 0 && price >= currentBuy * 0.95) {
+            price = currentBuy * 0.90;
+        }
+
+        return Math.max(0.01, Math.round(price * 100.0) / 100.0);
+    }
+
+    public String getAverageMarketRateText() {
+        if (marketPressure.isEmpty()) return "x1.00";
+        long sum = 0;
+        for (int v : marketPressure.values()) sum += v;
+        double avgShift = Math.max(-0.50, Math.min(0.50, -(sum / (double) Math.max(1, marketPressure.size())) / 2000.0));
+        return String.format("x%.2f", 1.0 + avgShift);
+    }
+
+    // =========================================================================
+    // LỊCH SỬ GIAO DỊCH (/shop history)
+    // =========================================================================
+
+    public void logTransaction(Player player, boolean isBuy, int amount, ShopItem item, double totalMoney) {
+        String itemName = ChatColor.stripColor(color(currentLang.equals("en") ? item.nameEn : item.nameVi));
+        String timeStr = LocalTime.now().format(TIME_FMT);
+        String template = isBuy ? msg("history.buy-line") : msg("history.sell-line");
+        String line = template
+                .replace("%time%", timeStr)
+                .replace("%amount%", String.valueOf(amount))
+                .replace("%item%", itemName)
+                .replace("%price%", formatMoney(totalMoney));
+
+        Deque<String> deque = transactionHistory.computeIfAbsent(player.getUniqueId(), k -> new ArrayDeque<>());
+        synchronized (deque) {
+            deque.addFirst(line);
+            while (deque.size() > 15) {
+                deque.removeLast();
+            }
+        }
+    }
+
+    public void sendHistoryMessage(Player player) {
+        player.sendMessage(msg("history.header"));
+        Deque<String> deque = transactionHistory.get(player.getUniqueId());
+        if (deque == null || deque.isEmpty()) {
+            player.sendMessage(msg("history.empty"));
+        } else {
+            synchronized (deque) {
+                for (String line : deque) {
+                    player.sendMessage(line);
+                }
+            }
+        }
+        player.sendMessage(msg("history.footer"));
+    }
+
+    public String getLastTransactionSummary(UUID uuid) {
+        Deque<String> deque = transactionHistory.get(uuid);
+        if (deque == null || deque.isEmpty()) return "-";
+        synchronized (deque) {
+            return ChatColor.stripColor(deque.peekFirst());
+        }
+    }
+
+    // =========================================================================
+    // GIAO DIỆN & HIỂN THỊ GIÁ GẠCH NGANG KIỂU ECONOMYSHOPGUI PREMIUM
+    // =========================================================================
+
+    public ItemStack buildShopDisplayItem(Player player, ShopItem item) {
+        boolean supported = isItemSupportedForPlayer(player, item);
+        String displayName = currentLang.equals("en") ? item.nameEn : item.nameVi;
+
+        if (!supported) {
+            ItemStack barrier = new ItemStack(Material.BARRIER);
+            ItemMeta meta = barrier.getItemMeta();
+            if (meta != null) {
+                meta.setDisplayName(color("&c&l✖ " + displayName));
+                List<String> lore = new ArrayList<>();
+                lore.add(color("&8▪ &7ID: &f" + item.materialName));
+                lore.add("");
+                if (currentLang.equals("en")) {
+                    lore.add(color("&c⚠ This item requires a higher Minecraft version!"));
+                    lore.add(color("&7Required version: &e" + item.minVersionLabel));
+                } else {
+                    lore.add(color("&c⚠ Món đồ này ở phiên bản Minecraft quá cao!"));
+                    lore.add(color("&7Phiên bản yêu cầu: &e" + item.minVersionLabel));
+                }
+                meta.setLore(lore);
+                meta.getPersistentDataContainer().set(itemKey, PersistentDataType.STRING, item.id);
+                meta.getPersistentDataContainer().set(lockedKey, PersistentDataType.BYTE, (byte) 1);
+                barrier.setItemMeta(meta);
+            }
+            return barrier;
+        }
+
+        ItemStack stack = new ItemStack(item.material);
+        ItemMeta meta = stack.getItemMeta();
+        if (meta != null) {
+            double baseBuy = getBaseBuyPrice(item);
+            double buyPrice = getEffectiveBuyPrice(item);
+            double baseSell = getBaseSellPrice(item);
+            double sellPrice = getEffectiveSellPrice(item);
+            Double discount = activeFlashSales.get(item.id);
+
+            String prefix = discount != null ? "&e⚡ " : "&f";
+            meta.setDisplayName(color(prefix + displayName));
+
+            List<String> lore = new ArrayList<>();
+
+            // Hiển thị giá mua (gạch giá cũ nếu Flash Sale hoặc Cầu cao tăng giá)
+            if (discount != null && baseBuy > 0) {
+                lore.add(color(msg("item-lore.flash-sale-tag").replace("%percent%", String.valueOf(Math.round(discount * 100)))));
+                lore.add(color(msg("item-lore.buy-discount")
+                        .replace("%old_price%", formatMoney(baseBuy))
+                        .replace("%price%", formatMoney(buyPrice))));
+            } else if (buyPrice > 0 && baseBuy > 0 && buyPrice > baseBuy + 0.009) {
+                int surgePct = (int) Math.round(((buyPrice - baseBuy) / baseBuy) * 100.0);
+                lore.add(color(msg("item-lore.buy-surge")
+                        .replace("%old_price%", formatMoney(baseBuy))
+                        .replace("%price%", formatMoney(buyPrice))
+                        .replace("%percent%", String.valueOf(Math.max(1, surgePct)))));
+            } else if (buyPrice > 0) {
+                lore.add(color(msg("item-lore.buy").replace("%price%", formatMoney(buyPrice))));
+            } else {
+                lore.add(color(msg("item-lore.cannot-buy")));
+            }
+
+            // Hiển thị giá bán lại (gạch giá cũ nếu Cung dư giảm giá hoặc Cầu cao tăng giá)
+            if (sellPrice > 0 && baseSell > 0 && sellPrice < baseSell - 0.009) {
+                int dropPct = (int) Math.round(((baseSell - sellPrice) / baseSell) * 100.0);
+                lore.add(color(msg("item-lore.sell-drop")
+                        .replace("%old_price%", formatMoney(baseSell))
+                        .replace("%price%", formatMoney(sellPrice))
+                        .replace("%percent%", String.valueOf(Math.max(1, dropPct)))));
+            } else if (sellPrice > 0 && baseSell > 0 && sellPrice > baseSell + 0.009) {
+                int boostPct = (int) Math.round(((sellPrice - baseSell) / baseSell) * 100.0);
+                lore.add(color(msg("item-lore.sell-boost")
+                        .replace("%old_price%", formatMoney(baseSell))
+                        .replace("%price%", formatMoney(sellPrice))
+                        .replace("%percent%", String.valueOf(Math.max(1, boostPct)))));
+            } else if (sellPrice > 0) {
+                lore.add(color(msg("item-lore.sell").replace("%price%", formatMoney(sellPrice))));
+            } else {
+                lore.add(color(msg("item-lore.cannot-sell")));
+            }
+
+            lore.add("");
+            List<String> guides = msgList("item-lore.click-guide");
+            if (!guides.isEmpty()) {
+                lore.addAll(guides);
+            } else {
+                lore.add(msg("item-lore.click-guide"));
+            }
+
+            meta.setLore(lore);
+
+            if (discount != null) {
+                addGlow(meta);
+            }
+
+            meta.getPersistentDataContainer().set(itemKey, PersistentDataType.STRING, item.id);
+            stack.setItemMeta(meta);
+        }
+        return stack;
+    }
+
+    public void openTradeConfirmMenu(Player player, ShopItem item) {
+        if (!isItemSupportedForPlayer(player, item)) return;
+        String name = ChatColor.stripColor(color(currentLang.equals("en") ? item.nameEn : item.nameVi));
+        Inventory inv = Bukkit.createInventory(new ShopHolder("TRADE", item.id, 0), 27,
+                msg("gui.trade-title").replace("%item%", name));
+        fillBorder(inv, 27);
+
+        inv.setItem(13, buildShopDisplayItem(player, item));
+
+        double buyPrice = getEffectiveBuyPrice(item);
+        double sellPrice = getEffectiveSellPrice(item);
+
+        if (buyPrice > 0) {
+            inv.setItem(10, createNavButton(Material.LIME_STAINED_GLASS_PANE, "&a&l+1 &7(" + formatMoney(buyPrice) + ")", "BUY_1"));
+            inv.setItem(11, createNavButton(Material.LIME_STAINED_GLASS_PANE, "&a&l+16 &7(" + formatMoney(buyPrice * 16) + ")", "BUY_16"));
+            inv.setItem(12, createNavButton(Material.EMERALD_BLOCK, "&a&l+64 &7(" + formatMoney(buyPrice * 64) + ")", "BUY_64"));
+        }
+
+        if (sellPrice > 0) {
+            inv.setItem(14, createNavButton(Material.RED_STAINED_GLASS_PANE, "&c&l-1 &7(" + formatMoney(sellPrice) + ")", "SELL_1"));
+            inv.setItem(15, createNavButton(Material.RED_STAINED_GLASS_PANE, "&c&l-16 &7(" + formatMoney(sellPrice * 16) + ")", "SELL_16"));
+            inv.setItem(16, createNavButton(Material.REDSTONE_BLOCK, msg("gui.sell-all-btn"), "SELL_ALL"));
+
+            // Ô 24: Nút "Bán Toàn Bộ Loại Này" (Sell Stack / All Of Type)
+            int owned = countCleanMaterial(player, item.material);
+            ItemStack sellTypeBtn = createNavButton(Material.HOPPER, msg("gui.sell-type-btn"), "SELL_ALL");
+            ItemMeta stm = sellTypeBtn.getItemMeta();
+            if (stm != null) {
+                List<String> lore = new ArrayList<>();
+                for (String line : msgList("gui.sell-type-lore")) {
+                    lore.add(line
+                            .replace("%owned%", String.valueOf(owned))
+                            .replace("%total%", formatMoney(owned * sellPrice)));
+                }
+                stm.setLore(lore);
+                sellTypeBtn.setItemMeta(stm);
+            }
+            inv.setItem(24, sellTypeBtn);
+        }
+
+        inv.setItem(22, createNavButton(Material.BARRIER, msg("gui.back-main"), "BACK_CAT:" + item.categoryId));
+        player.openInventory(inv);
+    }
+
+    public int countCleanMaterial(Player player, Material mat) {
+        if (mat == null) return 0;
+        int count = 0;
+        for (ItemStack is : player.getInventory().getStorageContents()) {
+            if (is != null && is.getType() == mat && !is.hasItemMeta()) count += is.getAmount();
+        }
+        return count;
+    }
+
+    public String getFlashSaleItemsSummary() {
+        if (activeFlashSales.isEmpty()) return "-";
+        List<String> names = new ArrayList<>();
+        for (Map.Entry<String, Double> e : activeFlashSales.entrySet()) {
+            ShopItem si = allItems.get(e.getKey());
+            if (si == null) continue;
+            String n = ChatColor.stripColor(color(currentLang.equals("en") ? si.nameEn : si.nameVi));
+            names.add(n + " (-" + Math.round(e.getValue() * 100) + "%)");
+        }
+        return String.join(", ", names);
     }
 
     public String msg(String path) {
@@ -292,82 +684,6 @@ public class ShopManager {
     public boolean isItemSupportedForPlayer(Player player, ShopItem item) {
         if (item.material == null) return false;
         return getPlayerProtocol(player) >= item.minProtocol;
-    }
-
-    public ItemStack buildShopDisplayItem(Player player, ShopItem item) {
-        boolean supported = isItemSupportedForPlayer(player, item);
-        String displayName = currentLang.equals("en") ? item.nameEn : item.nameVi;
-
-        if (!supported) {
-            ItemStack barrier = new ItemStack(Material.BARRIER);
-            ItemMeta meta = barrier.getItemMeta();
-            if (meta != null) {
-                meta.setDisplayName(color("&c&l✖ " + displayName));
-                List<String> lore = new ArrayList<>();
-                lore.add(color("&8▪ &7ID: &f" + item.materialName));
-                lore.add("");
-                if (currentLang.equals("en")) {
-                    lore.add(color("&c⚠ This item requires a higher Minecraft version!"));
-                    lore.add(color("&7Required version: &e" + item.minVersionLabel));
-                } else {
-                    lore.add(color("&c⚠ Món đồ này ở phiên bản Minecraft quá cao!"));
-                    lore.add(color("&7Phiên bản yêu cầu: &e" + item.minVersionLabel));
-                }
-                meta.setLore(lore);
-                meta.getPersistentDataContainer().set(itemKey, PersistentDataType.STRING, item.id);
-                meta.getPersistentDataContainer().set(lockedKey, PersistentDataType.BYTE, (byte) 1);
-                barrier.setItemMeta(meta);
-            }
-            return barrier;
-        }
-
-        ItemStack stack = new ItemStack(item.material);
-        ItemMeta meta = stack.getItemMeta();
-        if (meta != null) {
-            double buyPrice = getEffectiveBuyPrice(item);
-            double sellPrice = getEffectiveSellPrice(item);
-            Double discount = activeFlashSales.get(item.id);
-
-            String prefix = discount != null ? "&e⚡ " : "&f";
-            meta.setDisplayName(color(prefix + displayName));
-
-            List<String> lore = new ArrayList<>();
-            if (discount != null && item.buyPrice > 0) {
-                double baseBuy = item.buyPrice * plugin.getConfig().getDouble("price-multiplier.buy", 1.0);
-                lore.add(color(msg("item-lore.flash-sale-tag").replace("%percent%", String.valueOf(Math.round(discount * 100)))));
-                lore.add(color(msg("item-lore.buy-discount")
-                        .replace("%old_price%", formatMoney(baseBuy))
-                        .replace("%price%", formatMoney(buyPrice))));
-            } else if (buyPrice > 0) {
-                lore.add(color(msg("item-lore.buy").replace("%price%", formatMoney(buyPrice))));
-            } else {
-                lore.add(color(msg("item-lore.cannot-buy")));
-            }
-
-            if (sellPrice > 0) {
-                lore.add(color(msg("item-lore.sell").replace("%price%", formatMoney(sellPrice))));
-            } else {
-                lore.add(color(msg("item-lore.cannot-sell")));
-            }
-
-            lore.add("");
-            List<String> guides = msgList("item-lore.click-guide");
-            if (!guides.isEmpty()) {
-                lore.addAll(guides);
-            } else {
-                lore.add(msg("item-lore.click-guide"));
-            }
-
-            meta.setLore(lore);
-
-            if (discount != null) {
-                addGlow(meta);
-            }
-
-            meta.getPersistentDataContainer().set(itemKey, PersistentDataType.STRING, item.id);
-            stack.setItemMeta(meta);
-        }
-        return stack;
     }
 
     public ItemStack buildFlashSaleClockItem(boolean includeOpenHint) {
@@ -570,34 +886,6 @@ public class ShopManager {
         player.openInventory(inv);
     }
 
-    public void openTradeConfirmMenu(Player player, ShopItem item) {
-        if (!isItemSupportedForPlayer(player, item)) return;
-        String name = ChatColor.stripColor(color(currentLang.equals("en") ? item.nameEn : item.nameVi));
-        Inventory inv = Bukkit.createInventory(new ShopHolder("TRADE", item.id, 0), 27,
-                msg("gui.trade-title").replace("%item%", name));
-        fillBorder(inv, 27);
-
-        inv.setItem(13, buildShopDisplayItem(player, item));
-
-        double buyPrice = getEffectiveBuyPrice(item);
-        double sellPrice = getEffectiveSellPrice(item);
-
-        if (buyPrice > 0) {
-            inv.setItem(10, createNavButton(Material.LIME_STAINED_GLASS_PANE, "&a&l+1 &7(" + formatMoney(buyPrice) + ")", "BUY_1"));
-            inv.setItem(11, createNavButton(Material.LIME_STAINED_GLASS_PANE, "&a&l+16 &7(" + formatMoney(buyPrice * 16) + ")", "BUY_16"));
-            inv.setItem(12, createNavButton(Material.EMERALD_BLOCK, "&a&l+64 &7(" + formatMoney(buyPrice * 64) + ")", "BUY_64"));
-        }
-
-        if (sellPrice > 0) {
-            inv.setItem(14, createNavButton(Material.RED_STAINED_GLASS_PANE, "&c&l-1 &7(" + formatMoney(sellPrice) + ")", "SELL_1"));
-            inv.setItem(15, createNavButton(Material.RED_STAINED_GLASS_PANE, "&c&l-16 &7(" + formatMoney(sellPrice * 16) + ")", "SELL_16"));
-            inv.setItem(16, createNavButton(Material.REDSTONE_BLOCK, msg("gui.sell-all-btn"), "SELL_ALL"));
-        }
-
-        inv.setItem(22, createNavButton(Material.BARRIER, msg("gui.back-main"), "BACK_CAT:" + item.categoryId));
-        player.openInventory(inv);
-    }
-
     public void openEditorMenu(Player player, String catId, int page, int selectedIdx) {
         ShopCategory cat = categories.get(catId);
         if (cat == null) return;
@@ -727,21 +1015,6 @@ public class ShopManager {
         if (announce && plugin.getConfig().getBoolean("flash-sale.broadcast", true)) {
             Bukkit.broadcastMessage(msg("messages.prefix") + msg("messages.flash-sale-reset"));
         }
-    }
-
-    public double getEffectiveBuyPrice(ShopItem item) {
-        if (item.buyPrice <= 0) return -1;
-        double mult = plugin.getConfig().getDouble("price-multiplier.buy", 1.0);
-        double price = item.buyPrice * mult;
-        Double disc = activeFlashSales.get(item.id);
-        if (disc != null) price *= (1.0 - disc);
-        return Math.round(price * 100.0) / 100.0;
-    }
-
-    public double getEffectiveSellPrice(ShopItem item) {
-        if (item.sellPrice <= 0) return -1;
-        double mult = plugin.getConfig().getDouble("price-multiplier.sell", 1.0);
-        return Math.round((item.sellPrice * mult) * 100.0) / 100.0;
     }
 
     public String getRemainingFlashSaleTime() {

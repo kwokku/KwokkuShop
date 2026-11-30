@@ -2,17 +2,22 @@ package vn.kwokku.shop;
 
 import net.milkbowl.vault.economy.Economy;
 import org.bukkit.Bukkit;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.RegisteredServiceProvider;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 
 public class KwokkuShop extends JavaPlugin {
 
-    private static final int LATEST_CONFIG_VERSION = 5;
+    private static final int LATEST_CONFIG_VERSION = 7;
 
     private Economy economy;
     private ShopManager shopManager;
@@ -48,6 +53,16 @@ public class KwokkuShop extends JavaPlugin {
         }
 
         Bukkit.getScheduler().runTaskTimer(this, () -> shopManager.tickFlashSale(), 20L, 20L);
+        Bukkit.getScheduler().runTaskTimer(this, () -> shopManager.recoverMarketSupply(), 1200L, 1200L);
+
+        if (Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI")) {
+            try {
+                new ShopPlaceholderExpansion(this, shopManager).register();
+                getLogger().info("Hooked into PlaceholderAPI successfully!");
+            } catch (Throwable t) {
+                getLogger().warning("Could not register PlaceholderAPI expansion: " + t.getMessage());
+            }
+        }
 
         this.updateChecker = new UpdateChecker(this, shopManager);
         getServer().getPluginManager().registerEvents(updateChecker, this);
@@ -74,7 +89,6 @@ public class KwokkuShop extends JavaPlugin {
                 getLogger().warning("Could not backup old config.yml: " + e.getMessage());
             }
 
-            // Tự động dời vị trí 6 danh mục về 2 hàng gọn gàng nếu đang dùng bản cũ
             migrateCategorySlot("ores", 11, 12);
             migrateCategorySlot("farming", 13, 13);
             migrateCategorySlot("building_blocks", 15, 14);
@@ -82,19 +96,55 @@ public class KwokkuShop extends JavaPlugin {
             migrateCategorySlot("redstone_tech", 30, 22);
             migrateCategorySlot("utilities_rares", 33, 23);
 
-            // Tự động sửa ID SCUTE -> TURTLE_SCUTE trong config cũ
             String oldScuteMat = getConfig().getString("categories.mob_drops.items.scute.material");
             if ("SCUTE".equalsIgnoreCase(oldScuteMat)) {
                 getConfig().set("categories.mob_drops.items.scute.material", "TURTLE_SCUTE");
             }
 
-            getConfig().set("config-version", LATEST_CONFIG_VERSION);
+            if (!getConfig().contains("dynamic-economy.enabled")) {
+                getConfig().set("dynamic-economy.enabled", true);
+                getConfig().set("dynamic-economy.threshold-items", 192);
+                getConfig().set("dynamic-economy.sell-step-items", 64);
+                getConfig().set("dynamic-economy.sell-drop-per-step", 0.03);
+                getConfig().set("dynamic-economy.max-sell-drop", 0.45);
+                getConfig().set("dynamic-economy.buy-step-items", 64);
+                getConfig().set("dynamic-economy.buy-surge-per-step", 0.025);
+                getConfig().set("dynamic-economy.max-buy-surge", 0.50);
+                getConfig().set("dynamic-economy.recovery-items-per-minute", 32);
+                getConfig().set("dynamic-economy.max-buy-per-transaction", 2304);
+            }
+
             if (!getConfig().contains("update-checker.enabled")) {
                 getConfig().set("update-checker.enabled", true);
                 getConfig().set("update-checker.modrinth-slug", "kwokkushop");
             }
+
+            // Bổ sung các vật phẩm mới từ config.yml mặc định vào config.yml hiện có mà không ghi đè giá/mục người dùng đã sửa
+            mergeNewDefaultItems();
+
+            getConfig().set("config-version", LATEST_CONFIG_VERSION);
             saveConfig();
         }
+    }
+
+    private void mergeNewDefaultItems() {
+        try (InputStream defStream = getResource("config.yml")) {
+            if (defStream == null) return;
+            YamlConfiguration defCfg = YamlConfiguration.loadConfiguration(new InputStreamReader(defStream, StandardCharsets.UTF_8));
+            ConfigurationSection defCats = defCfg.getConfigurationSection("categories");
+            if (defCats == null) return;
+
+            for (String catId : defCats.getKeys(false)) {
+                ConfigurationSection defItems = defCats.getConfigurationSection(catId + ".items");
+                if (defItems == null) continue;
+                for (String itemId : defItems.getKeys(false)) {
+                    String itemPath = "categories." + catId + ".items." + itemId;
+                    if (!getConfig().contains(itemPath)) {
+                        getConfig().set(itemPath, defItems.getConfigurationSection(itemId));
+                    }
+                }
+            }
+        } catch (IOException ignored) {}
     }
 
     private void migrateCategorySlot(String catId, int oldSlot, int newSlot) {
