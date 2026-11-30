@@ -160,13 +160,13 @@ categories:
       # Gỗ thân & ván gỗ
       oak_log: { material: OAK_LOG, buy: 12.0, sell: 3.0, name-vi: "Gỗ Sồi", name-en: "Oak Log" }
       oak_planks: { material: OAK_PLANKS, buy: 4.0, sell: 1.0, name-vi: "Ván Gỗ Sồi", name-en: "Oak Planks" }
-      stripped_oak_log: { material: STRIPED_OAK_LOG, buy: 14.0, sell: 3.5, name-vi: "Gỗ Sồi Bóc Vỏ", name-en: "Stripped Oak Log" }
+      stripped_oak_log: { material: STRIPPED_OAK_LOG, buy: 14.0, sell: 3.5, name-vi: "Gỗ Sồi Bóc Vỏ", name-en: "Stripped Oak Log" }
       spruce_log: { material: SPRUCE_LOG, buy: 12.0, sell: 3.0, name-vi: "Gỗ Vân Sam", name-en: "Spruce Log" }
       spruce_planks: { material: SPRUCE_PLANKS, buy: 4.0, sell: 1.0, name-vi: "Ván Gỗ Vân Sam", name-en: "Spruce Planks" }
-      stripped_spruce_log: { material: STRIPED_SPRUCE_LOG, buy: 14.0, sell: 3.5, name-vi: "Gỗ Vân Sam Bóc Vỏ", name-en: "Stripped Spruce Log" }
+      stripped_spruce_log: { material: STRIPPED_SPRUCE_LOG, buy: 14.0, sell: 3.5, name-vi: "Gỗ Vân Sam Bóc Vỏ", name-en: "Stripped Spruce Log" }
       birch_log: { material: BIRCH_LOG, buy: 12.0, sell: 3.0, name-vi: "Gỗ Bạch Dương", name-en: "Birch Log" }
       birch_planks: { material: BIRCH_PLANKS, buy: 4.0, sell: 1.0, name-vi: "Ván Gỗ Bạch Dương", name-en: "Birch Planks" }
-      stripped_birch_log: { material: STRIPED_BIRCH_LOG, buy: 14.0, sell: 3.5, name-vi: "Gỗ Bạch Dương Bóc Vỏ", name-en: "Stripped Birch Log" }
+      stripped_birch_log: { material: STRIPPED_BIRCH_LOG, buy: 14.0, sell: 3.5, name-vi: "Gỗ Bạch Dương Bóc Vỏ", name-en: "Stripped Birch Log" }
       jungle_log: { material: JUNGLE_LOG, buy: 14.0, sell: 3.5, name-vi: "Gỗ Rừng", name-en: "Jungle Log" }
       jungle_planks: { material: JUNGLE_PLANKS, buy: 5.0, sell: 1.25, name-vi: "Ván Gỗ Rừng", name-en: "Jungle Planks" }
       acacia_log: { material: ACACIA_LOG, buy: 14.0, sell: 3.5, name-vi: "Gỗ Keo", name-en: "Acacia Log" }
