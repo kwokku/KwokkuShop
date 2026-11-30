@@ -1,9 +1,9 @@
 # ============================================================
-#            KwokkuShop v1.3.1 Configuration
+#            KwokkuShop v1.4.1 Configuration
 #     Supports Spigot / Paper / Purpur / Geyser (1.20 - 26.x)
 # ============================================================
 
-config-version: 5
+config-version: 7
 language: "vi"
 
 update-checker:
@@ -13,6 +13,18 @@ update-checker:
 price-multiplier:
   buy: 1.0
   sell: 1.0
+
+dynamic-economy:
+  enabled: true
+  threshold-items: 192
+  sell-step-items: 64
+  sell-drop-per-step: 0.03
+  max-sell-drop: 0.45
+  buy-step-items: 64
+  buy-surge-per-step: 0.025
+  max-buy-surge: 0.50
+  recovery-items-per-minute: 32
+  max-buy-per-transaction: 2304
 
 flash-sale:
   enabled: true
@@ -38,13 +50,18 @@ categories:
       coal_block: { material: COAL_BLOCK, buy: 108.0, sell: 27.0, name-vi: "Khối Than Đá", name-en: "Block of Coal" }
       charcoal: { material: CHARCOAL, buy: 10.0, sell: 2.5, name-vi: "Than Gỗ", name-en: "Charcoal" }
       raw_copper: { material: RAW_COPPER, buy: 14.0, sell: 3.5, name-vi: "Đồng Thô", name-en: "Raw Copper" }
+      raw_copper_block: { material: RAW_COPPER_BLOCK, buy: 126.0, sell: 31.5, name-vi: "Khối Đồng Thô", name-en: "Block of Raw Copper" }
       copper_ingot: { material: COPPER_INGOT, buy: 18.0, sell: 4.5, name-vi: "Phôi Đồng", name-en: "Copper Ingot" }
       copper_block: { material: COPPER_BLOCK, buy: 162.0, sell: 40.5, name-vi: "Khối Đồng", name-en: "Block of Copper" }
       raw_iron: { material: RAW_IRON, buy: 32.0, sell: 8.0, name-vi: "Sắt Thô", name-en: "Raw Iron" }
+      raw_iron_block: { material: RAW_IRON_BLOCK, buy: 288.0, sell: 72.0, name-vi: "Khối Sắt Thô", name-en: "Block of Raw Iron" }
       iron_ingot: { material: IRON_INGOT, buy: 40.0, sell: 10.0, name-vi: "Phôi Sắt", name-en: "Iron Ingot" }
+      iron_nugget: { material: IRON_NUGGET, buy: 6.0, sell: 1.2, name-vi: "Mẩu Sắt", name-en: "Iron Nugget" }
       iron_block: { material: IRON_BLOCK, buy: 360.0, sell: 90.0, name-vi: "Khối Sắt", name-en: "Block of Iron" }
       raw_gold: { material: RAW_GOLD, buy: 60.0, sell: 15.0, name-vi: "Vàng Thô", name-en: "Raw Gold" }
+      raw_gold_block: { material: RAW_GOLD_BLOCK, buy: 540.0, sell: 135.0, name-vi: "Khối Vàng Thô", name-en: "Block of Raw Gold" }
       gold_ingot: { material: GOLD_INGOT, buy: 75.0, sell: 18.0, name-vi: "Phôi Vàng", name-en: "Gold Ingot" }
+      gold_nugget: { material: GOLD_NUGGET, buy: 10.0, sell: 2.0, name-vi: "Mẩu Vàng", name-en: "Gold Nugget" }
       gold_block: { material: GOLD_BLOCK, buy: 675.0, sell: 162.0, name-vi: "Khối Vàng", name-en: "Block of Gold" }
       lapis_lazuli: { material: LAPIS_LAZULI, buy: 24.0, sell: 6.0, name-vi: "Ngọc Lưu Ly", name-en: "Lapis Lazuli" }
       lapis_block: { material: LAPIS_BLOCK, buy: 216.0, sell: 54.0, name-vi: "Khối Ngọc Lưu Ly", name-en: "Block of Lapis Lazuli" }
@@ -52,6 +69,7 @@ categories:
       redstone_block: { material: REDSTONE_BLOCK, buy: 180.0, sell: 45.0, name-vi: "Khối Đá Đỏ", name-en: "Block of Redstone" }
       quartz: { material: QUARTZ, buy: 22.0, sell: 5.5, name-vi: "Thạch Anh Nether", name-en: "Nether Quartz" }
       quartz_block: { material: QUARTZ_BLOCK, buy: 88.0, sell: 22.0, name-vi: "Khối Thạch Anh", name-en: "Block of Quartz" }
+      smooth_quartz: { material: SMOOTH_QUARTZ, buy: 92.0, sell: 23.0, name-vi: "Thạch Anh Nhẵn", name-en: "Smooth Quartz Block" }
       amethyst_shard: { material: AMETHYST_SHARD, buy: 30.0, sell: 7.5, name-vi: "Mảnh Thạch Anh Tím", name-en: "Amethyst Shard" }
       amethyst_block: { material: AMETHYST_BLOCK, buy: 120.0, sell: 30.0, name-vi: "Khối Thạch Anh Tím", name-en: "Block of Amethyst" }
       emerald: { material: EMERALD, buy: 120.0, sell: 30.0, name-vi: "Ngọc Lục Bảo", name-en: "Emerald" }
@@ -66,6 +84,7 @@ categories:
       prismarine_shard: { material: PRISMARINE_SHARD, buy: 25.0, sell: 6.0, name-vi: "Mảnh Lăng Kính", name-en: "Prismarine Shard" }
       prismarine_crystals: { material: PRISMARINE_CRYSTALS, buy: 35.0, sell: 8.5, name-vi: "Tinh Thể Lăng Kính", name-en: "Prismarine Crystals" }
       echo_shard: { material: ECHO_SHARD, buy: 450.0, sell: 110.0, name-vi: "Mảnh Vọng Âm", name-en: "Echo Shard" }
+      flint: { material: FLINT, buy: 10.0, sell: 2.5, name-vi: "Đá Lửa", name-en: "Flint" }
 
   farming:
     icon: WHEAT
@@ -81,13 +100,19 @@ categories:
       golden_carrot: { material: GOLDEN_CARROT, buy: 95.0, sell: 20.0, name-vi: "Cà Rốt Vàng", name-en: "Golden Carrot" }
       potato: { material: POTATO, buy: 10.0, sell: 2.5, name-vi: "Khoai Tây", name-en: "Potato" }
       baked_potato: { material: BAKED_POTATO, buy: 16.0, sell: 4.0, name-vi: "Khoai Tây Nướng", name-en: "Baked Potato" }
+      poisonous_potato: { material: POISONOUS_POTATO, buy: 8.0, sell: 1.5, name-vi: "Khoai Tây Độc", name-en: "Poisonous Potato" }
       beetroot: { material: BEETROOT, buy: 10.0, sell: 2.5, name-vi: "Củ Dền", name-en: "Beetroot" }
+      beetroot_seeds: { material: BEETROOT_SEEDS, buy: 5.0, sell: 1.0, name-vi: "Hạt Củ Dền", name-en: "Beetroot Seeds" }
+      beetroot_soup: { material: BEETROOT_SOUP, buy: 28.0, sell: 7.0, name-vi: "Súp Củ Dền", name-en: "Beetroot Soup" }
       sugar_cane: { material: SUGAR_CANE, buy: 12.0, sell: 3.0, name-vi: "Cây Mía", name-en: "Sugar Cane" }
+      sugar: { material: SUGAR, buy: 10.0, sell: 2.5, name-vi: "Đường", name-en: "Sugar" }
       bamboo: { material: BAMBOO, buy: 6.0, sell: 1.5, name-vi: "Cây Tre", name-en: "Bamboo" }
       cactus: { material: CACTUS, buy: 14.0, sell: 3.5, name-vi: "Xương Rồng", name-en: "Cactus" }
       pumpkin: { material: PUMPKIN, buy: 20.0, sell: 5.0, name-vi: "Bí Ngô", name-en: "Pumpkin" }
+      pumpkin_seeds: { material: PUMPKIN_SEEDS, buy: 6.0, sell: 1.5, name-vi: "Hạt Bí Ngô", name-en: "Pumpkin Seeds" }
       melon_slice: { material: MELON_SLICE, buy: 6.0, sell: 1.5, name-vi: "Miếng Dưa Hấu", name-en: "Melon Slice" }
       melon: { material: MELON, buy: 48.0, sell: 12.0, name-vi: "Quả Dưa Hấu", name-en: "Melon" }
+      melon_seeds: { material: MELON_SEEDS, buy: 6.0, sell: 1.5, name-vi: "Hạt Dưa Hấu", name-en: "Melon Seeds" }
       apple: { material: APPLE, buy: 18.0, sell: 4.5, name-vi: "Quả Táo", name-en: "Apple" }
       golden_apple: { material: GOLDEN_APPLE, buy: 650.0, sell: 150.0, name-vi: "Táo Vàng", name-en: "Golden Apple" }
       enchanted_golden_apple: { material: ENCHANTED_GOLDEN_APPLE, buy: 18000.0, sell: 4000.0, name-vi: "Táo Vàng Phù Phép", name-en: "Enchanted Golden Apple" }
@@ -97,12 +122,26 @@ categories:
       nether_wart: { material: NETHER_WART, buy: 24.0, sell: 6.0, name-vi: "Bướu Nether", name-en: "Nether Wart" }
       chorus_fruit: { material: CHORUS_FRUIT, buy: 26.0, sell: 6.5, name-vi: "Quả Chorus", name-en: "Chorus Fruit" }
       cooked_beef: { material: COOKED_BEEF, buy: 24.0, sell: 6.0, name-vi: "Thịt Bò Nướng", name-en: "Steak" }
+      beef: { material: BEEF, buy: 14.0, sell: 3.5, name-vi: "Thịt Bò Tươi", name-en: "Raw Beef" }
       cooked_porkchop: { material: COOKED_PORKCHOP, buy: 24.0, sell: 6.0, name-vi: "Thịt Heo Nướng", name-en: "Cooked Porkchop" }
+      porkchop: { material: PORKCHOP, buy: 14.0, sell: 3.5, name-vi: "Thịt Heo Tươi", name-en: "Raw Porkchop" }
       cooked_chicken: { material: COOKED_CHICKEN, buy: 18.0, sell: 4.5, name-vi: "Thịt Gà Nướng", name-en: "Cooked Chicken" }
+      chicken: { material: CHICKEN, buy: 10.0, sell: 2.5, name-vi: "Thịt Gà Tươi", name-en: "Raw Chicken" }
       cooked_mutton: { material: COOKED_MUTTON, buy: 20.0, sell: 5.0, name-vi: "Thịt Cừu Nướng", name-en: "Cooked Mutton" }
+      mutton: { material: MUTTON, buy: 12.0, sell: 3.0, name-vi: "Thịt Cừu Tươi", name-en: "Raw Mutton" }
+      cooked_rabbit: { material: COOKED_RABBIT, buy: 18.0, sell: 4.5, name-vi: "Thịt Thỏ Nướng", name-en: "Cooked Rabbit" }
+      rabbit: { material: RABBIT, buy: 12.0, sell: 3.0, name-vi: "Thịt Thỏ Tươi", name-en: "Raw Rabbit" }
       cooked_salmon: { material: COOKED_SALMON, buy: 20.0, sell: 5.0, name-vi: "Cá Hồi Nướng", name-en: "Cooked Salmon" }
+      salmon: { material: SALMON, buy: 12.0, sell: 3.0, name-vi: "Cá Hồi Tươi", name-en: "Raw Salmon" }
+      cooked_cod: { material: COOKED_COD, buy: 16.0, sell: 4.0, name-vi: "Cá Tuyết Nướng", name-en: "Cooked Cod" }
+      cod: { material: COD, buy: 10.0, sell: 2.5, name-vi: "Cá Tuyết Tươi", name-en: "Raw Cod" }
+      dried_kelp: { material: DRIED_KELP, buy: 8.0, sell: 2.0, name-vi: "Tảo Bẹ Khô", name-en: "Dried Kelp" }
+      dried_kelp_block: { material: DRIED_KELP_BLOCK, buy: 72.0, sell: 18.0, name-vi: "Khối Tảo Bẹ Khô", name-en: "Dried Kelp Block" }
       honey_bottle: { material: HONEY_BOTTLE, buy: 35.0, sell: 8.5, name-vi: "Chai Mật Ong", name-en: "Honey Bottle" }
       cake: { material: CAKE, buy: 85.0, sell: 20.0, name-vi: "Bánh Kem", name-en: "Cake" }
+      cookie: { material: COOKIE, buy: 10.0, sell: 2.5, name-vi: "Bánh Quy", name-en: "Cookie" }
+      pumpkin_pie: { material: PUMPKIN_PIE, buy: 32.0, sell: 8.0, name-vi: "Bánh Bí Ngô", name-en: "Pumpkin Pie" }
+      mushroom_stew: { material: MUSHROOM_STEW, buy: 26.0, sell: 6.5, name-vi: "Súp Nấm", name-en: "Mushroom Stew" }
       torchflower_seeds: { material: TORCHFLOWER_SEEDS, buy: 150.0, sell: 35.0, name-vi: "Hạt Hoa Đuốc", name-en: "Torchflower Seeds" }
       pitcher_pod: { material: PITCHER_POD, buy: 150.0, sell: 35.0, name-vi: "Hạt Cây Nắp Ấm", name-en: "Pitcher Pod" }
       open_eyeblossom: { material: OPEN_EYEBLOSSOM, buy: 35.0, sell: 8.0, name-vi: "Hoa Mắt Mở", name-en: "Open Eyeblossom", min-protocol: 769 }
@@ -118,66 +157,139 @@ categories:
     name-vi: "&#FFAA00&lKhối Xây Dựng"
     name-en: "&#FFAA00&lBuilding Blocks"
     items:
+      # Gỗ thân & ván gỗ
       oak_log: { material: OAK_LOG, buy: 12.0, sell: 3.0, name-vi: "Gỗ Sồi", name-en: "Oak Log" }
+      oak_planks: { material: OAK_PLANKS, buy: 4.0, sell: 1.0, name-vi: "Ván Gỗ Sồi", name-en: "Oak Planks" }
+      stripped_oak_log: { material: STRIPED_OAK_LOG, buy: 14.0, sell: 3.5, name-vi: "Gỗ Sồi Bóc Vỏ", name-en: "Stripped Oak Log" }
       spruce_log: { material: SPRUCE_LOG, buy: 12.0, sell: 3.0, name-vi: "Gỗ Vân Sam", name-en: "Spruce Log" }
+      spruce_planks: { material: SPRUCE_PLANKS, buy: 4.0, sell: 1.0, name-vi: "Ván Gỗ Vân Sam", name-en: "Spruce Planks" }
+      stripped_spruce_log: { material: STRIPED_SPRUCE_LOG, buy: 14.0, sell: 3.5, name-vi: "Gỗ Vân Sam Bóc Vỏ", name-en: "Stripped Spruce Log" }
       birch_log: { material: BIRCH_LOG, buy: 12.0, sell: 3.0, name-vi: "Gỗ Bạch Dương", name-en: "Birch Log" }
+      birch_planks: { material: BIRCH_PLANKS, buy: 4.0, sell: 1.0, name-vi: "Ván Gỗ Bạch Dương", name-en: "Birch Planks" }
+      stripped_birch_log: { material: STRIPED_BIRCH_LOG, buy: 14.0, sell: 3.5, name-vi: "Gỗ Bạch Dương Bóc Vỏ", name-en: "Stripped Birch Log" }
       jungle_log: { material: JUNGLE_LOG, buy: 14.0, sell: 3.5, name-vi: "Gỗ Rừng", name-en: "Jungle Log" }
+      jungle_planks: { material: JUNGLE_PLANKS, buy: 5.0, sell: 1.25, name-vi: "Ván Gỗ Rừng", name-en: "Jungle Planks" }
       acacia_log: { material: ACACIA_LOG, buy: 14.0, sell: 3.5, name-vi: "Gỗ Keo", name-en: "Acacia Log" }
+      acacia_planks: { material: ACACIA_PLANKS, buy: 5.0, sell: 1.25, name-vi: "Ván Gỗ Keo", name-en: "Acacia Planks" }
       dark_oak_log: { material: DARK_OAK_LOG, buy: 14.0, sell: 3.5, name-vi: "Gỗ Sồi Sẫm", name-en: "Dark Oak Log" }
+      dark_oak_planks: { material: DARK_OAK_PLANKS, buy: 5.0, sell: 1.25, name-vi: "Ván Gỗ Sồi Sẫm", name-en: "Dark Oak Planks" }
       mangrove_log: { material: MANGROVE_LOG, buy: 16.0, sell: 4.0, name-vi: "Gỗ Đước", name-en: "Mangrove Log" }
+      mangrove_planks: { material: MANGROVE_PLANKS, buy: 5.5, sell: 1.35, name-vi: "Ván Gỗ Đước", name-en: "Mangrove Planks" }
       cherry_log: { material: CHERRY_LOG, buy: 18.0, sell: 4.5, name-vi: "Gỗ Anh Đào", name-en: "Cherry Log" }
+      cherry_planks: { material: CHERRY_PLANKS, buy: 6.0, sell: 1.5, name-vi: "Ván Gỗ Anh Đào", name-en: "Cherry Planks" }
       crimson_stem: { material: CRIMSON_STEM, buy: 20.0, sell: 5.0, name-vi: "Thân Cây Đỏ Thẫm", name-en: "Crimson Stem" }
+      crimson_planks: { material: CRIMSON_PLANKS, buy: 6.5, sell: 1.6, name-vi: "Ván Đỏ Thẫm", name-en: "Crimson Planks" }
       warped_stem: { material: WARPED_STEM, buy: 20.0, sell: 5.0, name-vi: "Thân Cây Kỳ Dị", name-en: "Warped Stem" }
+      warped_planks: { material: WARPED_PLANKS, buy: 6.5, sell: 1.6, name-vi: "Ván Kỳ Dị", name-en: "Warped Planks" }
       bamboo_block: { material: BAMBOO_BLOCK, buy: 16.0, sell: 4.0, name-vi: "Khối Tre", name-en: "Block of Bamboo" }
+      bamboo_planks: { material: BAMBOO_PLANKS, buy: 5.0, sell: 1.25, name-vi: "Ván Tre", name-en: "Bamboo Planks" }
+      bamboo_mosaic: { material: BAMBOO_MOSAIC, buy: 8.0, sell: 2.0, name-vi: "Tre Ghép Hoa Văn", name-en: "Bamboo Mosaic" }
+      pale_oak_log: { material: PALE_OAK_LOG, buy: 18.0, sell: 4.5, name-vi: "Gỗ Sồi Nhạt", name-en: "Pale Oak Log", min-protocol: 769 }
+      pale_oak_planks: { material: PALE_OAK_PLANKS, buy: 5.0, sell: 1.25, name-vi: "Ván Gỗ Sồi Nhạt", name-en: "Pale Oak Planks", min-protocol: 769 }
+
+      # Đá, gạch đá, deepslate & tuff
       cobblestone: { material: COBBLESTONE, buy: 4.0, sell: 1.0, name-vi: "Đá Cuội", name-en: "Cobblestone" }
+      mossy_cobblestone: { material: MOSSY_COBBLESTONE, buy: 8.0, sell: 2.0, name-vi: "Đá Cuội Rêu", name-en: "Mossy Cobblestone" }
       stone: { material: STONE, buy: 6.0, sell: 1.5, name-vi: "Đá", name-en: "Stone" }
+      smooth_stone: { material: SMOOTH_STONE, buy: 8.0, sell: 2.0, name-vi: "Đá Nhẵn", name-en: "Smooth Stone" }
       stone_bricks: { material: STONE_BRICKS, buy: 8.0, sell: 2.0, name-vi: "Gạch Đá", name-en: "Stone Bricks" }
+      mossy_stone_bricks: { material: MOSSY_STONE_BRICKS, buy: 12.0, sell: 3.0, name-vi: "Gạch Đá Rêu", name-en: "Mossy Stone Bricks" }
+      cracked_stone_bricks: { material: CRACKED_STONE_BRICKS, buy: 10.0, sell: 2.5, name-vi: "Gạch Đá Nứt", name-en: "Cracked Stone Bricks" }
+      chiseled_stone_bricks: { material: CHISELED_STONE_BRICKS, buy: 12.0, sell: 3.0, name-vi: "Gạch Đá Chạm Khắc", name-en: "Chiseled Stone Bricks" }
       deepslate: { material: DEEPSLATE, buy: 8.0, sell: 2.0, name-vi: "Đá Bảng Sâu", name-en: "Deepslate" }
       cobbled_deepslate: { material: COBBLED_DEEPSLATE, buy: 6.0, sell: 1.5, name-vi: "Đá Cuội Bảng Sâu", name-en: "Cobbled Deepslate" }
+      polished_deepslate: { material: POLISHED_DEEPSLATE, buy: 10.0, sell: 2.5, name-vi: "Đá Bảng Sâu Đánh Bóng", name-en: "Polished Deepslate" }
       deepslate_bricks: { material: DEEPSLATE_BRICKS, buy: 10.0, sell: 2.5, name-vi: "Gạch Đá Bảng Sâu", name-en: "Deepslate Bricks" }
+      cracked_deepslate_bricks: { material: CRACKED_DEEPSLATE_BRICKS, buy: 11.0, sell: 2.75, name-vi: "Gạch Bảng Sâu Nứt", name-en: "Cracked Deepslate Bricks" }
+      deepslate_tiles: { material: DEEPSLATE_TILES, buy: 12.0, sell: 3.0, name-vi: "Ngói Đá Bảng Sâu", name-en: "Deepslate Tiles" }
+      cracked_deepslate_tiles: { material: CRACKED_DEEPSLATE_TILES, buy: 13.0, sell: 3.25, name-vi: "Ngói Bảng Sâu Nứt", name-en: "Cracked Deepslate Tiles" }
+      chiseled_deepslate: { material: CHISELED_DEEPSLATE, buy: 14.0, sell: 3.5, name-vi: "Đá Bảng Sâu Chạm Khắc", name-en: "Chiseled Deepslate" }
       granite: { material: GRANITE, buy: 6.0, sell: 1.5, name-vi: "Đá Hoa Cương", name-en: "Granite" }
+      polished_granite: { material: POLISHED_GRANITE, buy: 8.0, sell: 2.0, name-vi: "Đá Hoa Cương Bóng", name-en: "Polished Granite" }
       diorite: { material: DIORITE, buy: 6.0, sell: 1.5, name-vi: "Đá Diorite", name-en: "Diorite" }
+      polished_diorite: { material: POLISHED_DIORITE, buy: 8.0, sell: 2.0, name-vi: "Đá Diorite Bóng", name-en: "Polished Diorite" }
       andesite: { material: ANDESITE, buy: 6.0, sell: 1.5, name-vi: "Đá Andesite", name-en: "Andesite" }
+      polished_andesite: { material: POLISHED_ANDESITE, buy: 8.0, sell: 2.0, name-vi: "Đá Andesite Bóng", name-en: "Polished Andesite" }
       calcite: { material: CALCITE, buy: 14.0, sell: 3.5, name-vi: "Đá Canxit", name-en: "Calcite" }
       tuff: { material: TUFF, buy: 10.0, sell: 2.5, name-vi: "Đá Tuff", name-en: "Tuff" }
+      polished_tuff: { material: POLISHED_TUFF, buy: 12.0, sell: 3.0, name-vi: "Đá Tuff Đánh Bóng", name-en: "Polished Tuff", min-protocol: 767 }
       tuff_bricks: { material: TUFF_BRICKS, buy: 14.0, sell: 3.5, name-vi: "Gạch Đá Tuff", name-en: "Tuff Bricks", min-protocol: 767 }
       chiseled_tuff_bricks: { material: CHISELED_TUFF_BRICKS, buy: 18.0, sell: 4.5, name-vi: "Gạch Tuff Chạm Khắc", name-en: "Chiseled Tuff Bricks", min-protocol: 767 }
+      sandstone: { material: SANDSTONE, buy: 8.0, sell: 2.0, name-vi: "Đá Sa Thạch", name-en: "Sandstone" }
+      smooth_sandstone: { material: SMOOTH_SANDSTONE, buy: 10.0, sell: 2.5, name-vi: "Sa Thạch Nhẵn", name-en: "Smooth Sandstone" }
+      chiseled_sandstone: { material: CHISELED_SANDSTONE, buy: 11.0, sell: 2.75, name-vi: "Sa Thạch Chạm Khắc", name-en: "Chiseled Sandstone" }
+      red_sandstone: { material: RED_SANDSTONE, buy: 10.0, sell: 2.5, name-vi: "Sa Thạch Đỏ", name-en: "Red Sandstone" }
+      smooth_red_sandstone: { material: SMOOTH_RED_SANDSTONE, buy: 12.0, sell: 3.0, name-vi: "Sa Thạch Đỏ Nhẵn", name-en: "Smooth Red Sandstone" }
+
+      # Đất, cát, sỏi, gạch & thủy tinh
       dirt: { material: DIRT, buy: 4.0, sell: 1.0, name-vi: "Đất", name-en: "Dirt" }
+      coarse_dirt: { material: COARSE_DIRT, buy: 6.0, sell: 1.5, name-vi: "Đất Sỏi", name-en: "Coarse Dirt" }
+      rooted_dirt: { material: ROOTED_DIRT, buy: 8.0, sell: 2.0, name-vi: "Đất Có Rễ", name-en: "Rooted Dirt" }
+      mud: { material: MUD, buy: 8.0, sell: 2.0, name-vi: "Bùn", name-en: "Mud" }
       grass_block: { material: GRASS_BLOCK, buy: 10.0, sell: 2.5, name-vi: "Khối Cỏ", name-en: "Grass Block" }
       moss_block: { material: MOSS_BLOCK, buy: 12.0, sell: 3.0, name-vi: "Khối Rêu", name-en: "Moss Block" }
+      pale_moss_block: { material: PALE_MOSS_BLOCK, buy: 15.0, sell: 3.5, name-vi: "Khối Rêu Nhạt", name-en: "Pale Moss Block", min-protocol: 769 }
       sand: { material: SAND, buy: 6.0, sell: 1.5, name-vi: "Cát", name-en: "Sand" }
       red_sand: { material: RED_SAND, buy: 8.0, sell: 2.0, name-vi: "Cát Đỏ", name-en: "Red Sand" }
       gravel: { material: GRAVEL, buy: 6.0, sell: 1.5, name-vi: "Sỏi", name-en: "Gravel" }
       clay: { material: CLAY, buy: 16.0, sell: 4.0, name-vi: "Khối Đất Sét", name-en: "Clay" }
       bricks: { material: BRICKS, buy: 20.0, sell: 5.0, name-vi: "Khối Gạch Nung", name-en: "Bricks" }
       mud_bricks: { material: MUD_BRICKS, buy: 14.0, sell: 3.5, name-vi: "Gạch Bùn", name-en: "Mud Bricks" }
+      resin_clump: { material: RESIN_CLUMP, buy: 25.0, sell: 6.0, name-vi: "Cục Nhựa Cây", name-en: "Resin Clump", min-protocol: 769 }
+      resin_bricks: { material: RESIN_BRICKS, buy: 45.0, sell: 11.0, name-vi: "Gạch Nhựa Cây", name-en: "Resin Bricks", min-protocol: 769 }
+      chiseled_resin_bricks: { material: CHISELED_RESIN_BRICKS, buy: 55.0, sell: 13.5, name-vi: "Gạch Nhựa Cây Chạm Khắc", name-en: "Chiseled Resin Bricks", min-protocol: 769 }
       glass: { material: GLASS, buy: 10.0, sell: 2.5, name-vi: "Thủy Tinh", name-en: "Glass" }
+      glass_pane: { material: GLASS_PANE, buy: 5.0, sell: 1.2, name-vi: "Tấm Kính", name-en: "Glass Pane" }
       tinted_glass: { material: TINTED_GLASS, buy: 32.0, sell: 8.0, name-vi: "Kính Mờ Chống Sáng", name-en: "Tinted Glass" }
+
+      # Len, bê tông, đất nung & đồng trang trí
       white_wool: { material: WHITE_WOOL, buy: 14.0, sell: 3.5, name-vi: "Len Trắng", name-en: "White Wool" }
+      black_wool: { material: BLACK_WOOL, buy: 16.0, sell: 4.0, name-vi: "Len Đen", name-en: "Black Wool" }
+      red_wool: { material: RED_WOOL, buy: 16.0, sell: 4.0, name-vi: "Len Đỏ", name-en: "Red Wool" }
+      blue_wool: { material: BLUE_WOOL, buy: 16.0, sell: 4.0, name-vi: "Len Xanh Dương", name-en: "Blue Wool" }
+      green_wool: { material: GREEN_WOOL, buy: 16.0, sell: 4.0, name-vi: "Len Xanh Lá", name-en: "Green Wool" }
+      yellow_wool: { material: YELLOW_WOOL, buy: 16.0, sell: 4.0, name-vi: "Len Vàng", name-en: "Yellow Wool" }
+      pink_wool: { material: PINK_WOOL, buy: 16.0, sell: 4.0, name-vi: "Len Hồng", name-en: "Pink Wool" }
       white_concrete: { material: WHITE_CONCRETE, buy: 16.0, sell: 4.0, name-vi: "Bê Tông Trắng", name-en: "White Concrete" }
+      black_concrete: { material: BLACK_CONCRETE, buy: 18.0, sell: 4.5, name-vi: "Bê Tông Đen", name-en: "Black Concrete" }
+      gray_concrete: { material: GRAY_CONCRETE, buy: 18.0, sell: 4.5, name-vi: "Bê Tông Xám", name-en: "Gray Concrete" }
+      red_concrete: { material: RED_CONCRETE, buy: 18.0, sell: 4.5, name-vi: "Bê Tông Đỏ", name-en: "Red Concrete" }
+      blue_concrete: { material: BLUE_CONCRETE, buy: 18.0, sell: 4.5, name-vi: "Bê Tông Xanh Dương", name-en: "Blue Concrete" }
+      lime_concrete: { material: LIME_CONCRETE, buy: 18.0, sell: 4.5, name-vi: "Bê Tông Xanh Chanh", name-en: "Lime Concrete" }
+      cyan_concrete: { material: CYAN_CONCRETE, buy: 18.0, sell: 4.5, name-vi: "Bê Tông Xanh Ngọc", name-en: "Cyan Concrete" }
+      yellow_concrete: { material: YELLOW_CONCRETE, buy: 18.0, sell: 4.5, name-vi: "Bê Tông Vàng", name-en: "Yellow Concrete" }
       terracotta: { material: TERRACOTTA, buy: 14.0, sell: 3.5, name-vi: "Đất Nung", name-en: "Terracotta" }
+      white_terracotta: { material: WHITE_TERRACOTTA, buy: 16.0, sell: 4.0, name-vi: "Đất Nung Trắng", name-en: "White Terracotta" }
+      terracotta_cyan: { material: CYAN_TERRACOTTA, buy: 16.0, sell: 4.0, name-vi: "Đất Nung Xanh Ngọc", name-en: "Cyan Terracotta" }
+      cut_copper: { material: CUT_COPPER, buy: 48.0, sell: 12.0, name-vi: "Đồng Cắt", name-en: "Cut Copper" }
+      chiseled_copper: { material: CHISELED_COPPER, buy: 55.0, sell: 13.0, name-vi: "Đồng Chạm Khắc", name-en: "Chiseled Copper", min-protocol: 767 }
+      copper_grate: { material: COPPER_GRATE, buy: 55.0, sell: 13.0, name-vi: "Lưới Đồng", name-en: "Copper Grate", min-protocol: 767 }
+
+      # Nether, End, Obsidian & Băng
       obsidian: { material: OBSIDIAN, buy: 80.0, sell: 20.0, name-vi: "Hắc Diện Thạch", name-en: "Obsidian" }
       crying_obsidian: { material: CRYING_OBSIDIAN, buy: 160.0, sell: 40.0, name-vi: "Hắc Diện Thạch Khóc", name-en: "Crying Obsidian" }
       netherrack: { material: NETHERRACK, buy: 4.0, sell: 1.0, name-vi: "Đá Nether", name-en: "Netherrack" }
       nether_bricks: { material: NETHER_BRICKS, buy: 12.0, sell: 3.0, name-vi: "Gạch Nether", name-en: "Nether Bricks" }
+      cracked_nether_bricks: { material: CRACKED_NETHER_BRICKS, buy: 14.0, sell: 3.5, name-vi: "Gạch Nether Nứt", name-en: "Cracked Nether Bricks" }
+      chiseled_nether_bricks: { material: CHISELED_NETHER_BRICKS, buy: 16.0, sell: 4.0, name-vi: "Gạch Nether Chạm Khắc", name-en: "Chiseled Nether Bricks" }
+      red_nether_bricks: { material: RED_NETHER_BRICKS, buy: 16.0, sell: 4.0, name-vi: "Gạch Nether Đỏ", name-en: "Red Nether Bricks" }
       soul_sand: { material: SOUL_SAND, buy: 14.0, sell: 3.5, name-vi: "Cát Linh Hồn", name-en: "Soul Sand" }
+      soul_soil: { material: SOUL_SOIL, buy: 14.0, sell: 3.5, name-vi: "Đất Linh Hồn", name-en: "Soul Soil" }
       blackstone: { material: BLACKSTONE, buy: 10.0, sell: 2.5, name-vi: "Đá Đen", name-en: "Blackstone" }
+      polished_blackstone: { material: POLISHED_BLACKSTONE, buy: 12.0, sell: 3.0, name-vi: "Đá Đen Đánh Bóng", name-en: "Polished Blackstone" }
+      polished_blackstone_bricks: { material: POLISHED_BLACKSTONE_BRICKS, buy: 14.0, sell: 3.5, name-vi: "Gạch Đá Đen Đánh Bóng", name-en: "Polished Blackstone Bricks" }
       basalt: { material: BASALT, buy: 10.0, sell: 2.5, name-vi: "Đá Bazan", name-en: "Basalt" }
+      smooth_basalt: { material: SMOOTH_BASALT, buy: 12.0, sell: 3.0, name-vi: "Đá Bazan Nhẵn", name-en: "Smooth Basalt" }
       glowstone: { material: GLOWSTONE, buy: 70.0, sell: 17.5, name-vi: "Đá Phát Sáng", name-en: "Glowstone" }
       sea_lantern: { material: SEA_LANTERN, buy: 120.0, sell: 30.0, name-vi: "Đèn Biển", name-en: "Sea Lantern" }
       shroomlight: { material: SHROOMLIGHT, buy: 65.0, sell: 16.0, name-vi: "Đèn Nấm", name-en: "Shroomlight" }
       end_stone: { material: END_STONE, buy: 18.0, sell: 4.5, name-vi: "Đá End", name-en: "End Stone" }
+      end_stone_bricks: { material: END_STONE_BRICKS, buy: 22.0, sell: 5.5, name-vi: "Gạch Đá End", name-en: "End Stone Bricks" }
       purpur_block: { material: PURPUR_BLOCK, buy: 28.0, sell: 7.0, name-vi: "Khối Purpur", name-en: "Purpur Block" }
+      purpur_pillar: { material: PURPUR_PILLAR, buy: 32.0, sell: 8.0, name-vi: "Cột Purpur", name-en: "Purpur Pillar" }
+      ice: { material: ICE, buy: 12.0, sell: 3.0, name-vi: "Băng", name-en: "Ice" }
       packed_ice: { material: PACKED_ICE, buy: 24.0, sell: 6.0, name-vi: "Băng Nén", name-en: "Packed Ice" }
       blue_ice: { material: BLUE_ICE, buy: 180.0, sell: 45.0, name-vi: "Băng Xanh", name-en: "Blue Ice" }
-      chiseled_copper: { material: CHISELED_COPPER, buy: 55.0, sell: 13.0, name-vi: "Đồng Chạm Khắc", name-en: "Chiseled Copper", min-protocol: 767 }
-      copper_grate: { material: COPPER_GRATE, buy: 55.0, sell: 13.0, name-vi: "Lưới Đồng", name-en: "Copper Grate", min-protocol: 767 }
-      pale_oak_log: { material: PALE_OAK_LOG, buy: 18.0, sell: 4.5, name-vi: "Gỗ Sồi Nhạt", name-en: "Pale Oak Log", min-protocol: 769 }
-      pale_oak_planks: { material: PALE_OAK_PLANKS, buy: 5.0, sell: 1.25, name-vi: "Ván Gỗ Sồi Nhạt", name-en: "Pale Oak Planks", min-protocol: 769 }
-      pale_moss_block: { material: PALE_MOSS_BLOCK, buy: 15.0, sell: 3.5, name-vi: "Khối Rêu Nhạt", name-en: "Pale Moss Block", min-protocol: 769 }
-      resin_clump: { material: RESIN_CLUMP, buy: 25.0, sell: 6.0, name-vi: "Cục Nhựa Cây", name-en: "Resin Clump", min-protocol: 769 }
-      resin_bricks: { material: RESIN_BRICKS, buy: 45.0, sell: 11.0, name-vi: "Gạch Nhựa Cây", name-en: "Resin Bricks", min-protocol: 769 }
-      chiseled_resin_bricks: { material: CHISELED_RESIN_BRICKS, buy: 55.0, sell: 13.5, name-vi: "Gạch Nhựa Cây Chạm Khắc", name-en: "Chiseled Resin Bricks", min-protocol: 769 }
 
   mob_drops:
     icon: BONE
@@ -190,8 +302,10 @@ categories:
       bone_meal: { material: BONE_MEAL, buy: 6.0, sell: 1.5, name-vi: "Bột Xương", name-en: "Bone Meal" }
       string: { material: STRING, buy: 12.0, sell: 3.0, name-vi: "Sợi Chỉ", name-en: "String" }
       spider_eye: { material: SPIDER_EYE, buy: 16.0, sell: 4.0, name-vi: "Mắt Nhện", name-en: "Spider Eye" }
+      fermented_spider_eye: { material: FERMENTED_SPIDER_EYE, buy: 28.0, sell: 7.0, name-vi: "Mắt Nhện Lên Men", name-en: "Fermented Spider Eye" }
       gunpowder: { material: GUNPOWDER, buy: 22.0, sell: 5.5, name-vi: "Thuốc Súng", name-en: "Gunpowder" }
       arrow: { material: ARROW, buy: 10.0, sell: 2.5, name-vi: "Mũi Tên", name-en: "Arrow" }
+      spectral_arrow: { material: SPECTRAL_ARROW, buy: 24.0, sell: 6.0, name-vi: "Mũi Tên Quang Phổ", name-en: "Spectral Arrow" }
       feather: { material: FEATHER, buy: 10.0, sell: 2.5, name-vi: "Lông Vũ", name-en: "Feather" }
       leather: { material: LEATHER, buy: 18.0, sell: 4.5, name-vi: "Da Thuộc", name-en: "Leather" }
       ink_sac: { material: INK_SAC, buy: 14.0, sell: 3.5, name-vi: "Túi Mực", name-en: "Ink Sac" }
@@ -199,8 +313,11 @@ categories:
       slime_ball: { material: SLIME_BALL, buy: 26.0, sell: 6.5, name-vi: "Quả Cầu Chất Nhờn", name-en: "Slimeball" }
       slime_block: { material: SLIME_BLOCK, buy: 234.0, sell: 58.5, name-vi: "Khối Chất Nhờn", name-en: "Slime Block" }
       honeycomb: { material: HONEYCOMB, buy: 24.0, sell: 6.0, name-vi: "Sáp Ong", name-en: "Honeycomb" }
+      honeycomb_block: { material: HONEYCOMB_BLOCK, buy: 96.0, sell: 24.0, name-vi: "Khối Sáp Ong", name-en: "Honeycomb Block" }
       ender_pearl: { material: ENDER_PEARL, buy: 45.0, sell: 11.0, name-vi: "Ngọc Ender", name-en: "Ender Pearl" }
+      ender_eye: { material: ENDER_EYE, buy: 140.0, sell: 35.0, name-vi: "Mắt Ender", name-en: "Eye of Ender" }
       blaze_rod: { material: BLAZE_ROD, buy: 75.0, sell: 18.5, name-vi: "Que Quỷ Lửa", name-en: "Blaze Rod" }
+      blaze_powder: { material: BLAZE_POWDER, buy: 40.0, sell: 10.0, name-vi: "Bột Quỷ Lửa", name-en: "Blaze Powder" }
       magma_cream: { material: MAGMA_CREAM, buy: 45.0, sell: 11.0, name-vi: "Kem Dung Nham", name-en: "Magma Cream" }
       ghast_tear: { material: GHAST_TEAR, buy: 180.0, sell: 45.0, name-vi: "Nước Mắt Ghast", name-en: "Ghast Tear" }
       phantom_membrane: { material: PHANTOM_MEMBRANE, buy: 90.0, sell: 22.5, name-vi: "Màng Phantom", name-en: "Phantom Membrane" }
@@ -236,14 +353,21 @@ categories:
       daylight_detector: { material: DAYLIGHT_DETECTOR, buy: 90.0, sell: 22.5, name-vi: "Cảm Biến Ánh Sáng", name-en: "Daylight Detector" }
       target: { material: TARGET, buy: 110.0, sell: 27.5, name-vi: "Bia Bắn Đá Đỏ", name-en: "Target" }
       lever: { material: LEVER, buy: 8.0, sell: 2.0, name-vi: "Cần Gạt", name-en: "Lever" }
+      stone_button: { material: STONE_BUTTON, buy: 6.0, sell: 1.5, name-vi: "Nút Bấm Đá", name-en: "Stone Button" }
+      oak_button: { material: OAK_BUTTON, buy: 6.0, sell: 1.5, name-vi: "Nút Bấm Gỗ Sồi", name-en: "Oak Button" }
+      oak_pressure_plate: { material: OAK_PRESSURE_PLATE, buy: 10.0, sell: 2.5, name-vi: "Tấm Áp Lực Gỗ Sồi", name-en: "Oak Pressure Plate" }
+      stone_pressure_plate: { material: STONE_PRESSURE_PLATE, buy: 10.0, sell: 2.5, name-vi: "Tấm Áp Lực Đá", name-en: "Stone Pressure Plate" }
       tripwire_hook: { material: TRIPWIRE_HOOK, buy: 25.0, sell: 6.0, name-vi: "Móc Bẫy Dây", name-en: "Tripwire Hook" }
       rail: { material: RAIL, buy: 20.0, sell: 5.0, name-vi: "Đường Ray", name-en: "Rail" }
       powered_rail: { material: POWERED_RAIL, buy: 85.0, sell: 21.0, name-vi: "Đường Ray Tăng Tốc", name-en: "Powered Rail" }
       detector_rail: { material: DETECTOR_RAIL, buy: 55.0, sell: 13.5, name-vi: "Đường Ray Cảm Biến", name-en: "Detector Rail" }
       activator_rail: { material: ACTIVATOR_RAIL, buy: 55.0, sell: 13.5, name-vi: "Đường Ray Kích Hoạt", name-en: "Activator Rail" }
       minecart: { material: MINECART, buy: 210.0, sell: 52.0, name-vi: "Xe Mỏ", name-en: "Minecart" }
+      chest_minecart: { material: CHEST_MINECART, buy: 240.0, sell: 60.0, name-vi: "Xe Mỏ Rương", name-en: "Minecart with Chest" }
       hopper_minecart: { material: HOPPER_MINECART, buy: 430.0, sell: 105.0, name-vi: "Xe Mỏ Phễu", name-en: "Minecart with Hopper" }
       tnt: { material: TNT, buy: 140.0, sell: 35.0, name-vi: "Thuốc Nổ TNT", name-en: "TNT" }
+      note_block: { material: NOTE_BLOCK, buy: 35.0, sell: 8.5, name-vi: "Khối Nhạc", name-en: "Note Block" }
+      jukebox: { material: JUKEBOX, buy: 380.0, sell: 95.0, name-vi: "Máy Phát Đĩa Nhạc", name-en: "Jukebox" }
       sculk_sensor: { material: SCULK_SENSOR, buy: 320.0, sell: 80.0, name-vi: "Cảm Biến Sculk", name-en: "Sculk Sensor" }
       calibrated_sculk_sensor: { material: CALIBRATED_SCULK_SENSOR, buy: 450.0, sell: 110.0, name-vi: "Cảm Biến Sculk Hiệu Chỉnh", name-en: "Calibrated Sculk Sensor" }
 
@@ -254,13 +378,25 @@ categories:
     name-en: "&#FFFF55&lUtilities & Rares"
     items:
       torch: { material: TORCH, buy: 6.0, sell: 1.5, name-vi: "Ngọn Đuốc", name-en: "Torch" }
+      soul_torch: { material: SOUL_TORCH, buy: 8.0, sell: 2.0, name-vi: "Đuốc Linh Hồn", name-en: "Soul Torch" }
       lantern: { material: LANTERN, buy: 48.0, sell: 12.0, name-vi: "Đèn Lồng", name-en: "Lantern" }
       soul_lantern: { material: SOUL_LANTERN, buy: 55.0, sell: 13.5, name-vi: "Đèn Lồng Linh Hồn", name-en: "Soul Lantern" }
       chest: { material: CHEST, buy: 24.0, sell: 6.0, name-vi: "Rương Gỗ", name-en: "Chest" }
+      trapped_chest: { material: TRAPPED_CHEST, buy: 36.0, sell: 9.0, name-vi: "Rương Bẫy", name-en: "Trapped Chest" }
       barrel: { material: BARREL, buy: 22.0, sell: 5.5, name-vi: "Thùng Gỗ", name-en: "Barrel" }
       ender_chest: { material: ENDER_CHEST, buy: 750.0, sell: 180.0, name-vi: "Rương Ender", name-en: "Ender Chest" }
       shulker_box: { material: SHULKER_BOX, buy: 980.0, sell: 240.0, name-vi: "Hộp Shulker", name-en: "Shulker Box" }
       bundle: { material: BUNDLE, buy: 120.0, sell: 30.0, name-vi: "Túi Đựng Đồ", name-en: "Bundle", min-protocol: 768 }
+      crafting_table: { material: CRAFTING_TABLE, buy: 12.0, sell: 3.0, name-vi: "Bàn Chế Tạo", name-en: "Crafting Table" }
+      furnace: { material: FURNACE, buy: 20.0, sell: 5.0, name-vi: "Lò Nung", name-en: "Furnace" }
+      blast_furnace: { material: BLAST_FURNACE, buy: 210.0, sell: 52.0, name-vi: "Lò Luyện Kim", name-en: "Blast Furnace" }
+      smoker: { material: SMOKER, buy: 140.0, sell: 35.0, name-vi: "Lò Hun Khói", name-en: "Smoker" }
+      stonecutter: { material: STONECUTTER, buy: 110.0, sell: 27.5, name-vi: "Máy Cắt Đá", name-en: "Stonecutter" }
+      cartography_table: { material: CARTOGRAPHY_TABLE, buy: 45.0, sell: 11.0, name-vi: "Bàn Vẽ Bản Đồ", name-en: "Cartography Table" }
+      smithing_table: { material: SMITHING_TABLE, buy: 60.0, sell: 15.0, name-vi: "Bàn Rèn", name-en: "Smithing Table" }
+      loom: { material: LOOM, buy: 30.0, sell: 7.5, name-vi: "Khung Cửi", name-en: "Loom" }
+      grindstone: { material: GRINDSTONE, buy: 35.0, sell: 8.5, name-vi: "Đá Mài", name-en: "Grindstone" }
+      composter: { material: COMPOSTER, buy: 24.0, sell: 6.0, name-vi: "Thùng Ủ Phân", name-en: "Composter" }
       anvil: { material: ANVIL, buy: 1250.0, sell: 300.0, name-vi: "Cái Đe", name-en: "Anvil" }
       enchanting_table: { material: ENCHANTING_TABLE, buy: 1100.0, sell: 270.0, name-vi: "Bàn Phù Phép", name-en: "Enchanting Table" }
       bookshelf: { material: BOOKSHELF, buy: 65.0, sell: 16.0, name-vi: "Kệ Sách", name-en: "Bookshelf" }
