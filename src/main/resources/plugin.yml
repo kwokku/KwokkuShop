@@ -1,29 +1,23 @@
 name: KwokkuShop
-version: '1.2.2'
+version: '1.3.0'
 main: vn.kwokku.shop.KwokkuShop
-api-version: '1.21'
-author: kwokku
-website: https://modrinth.com/plugin/kwokkushop
+api-version: '1.20'
 depend: [Vault]
-description: Modern bilingual (EN/VI) Shop & Sell GUI plugin with Hourly Flash Sales, global multipliers, in-game item/category editors & Vault support for Paper 1.21.x
+softdepend: [ViaVersion]
+authors: [kwokku]
+description: Full-featured multi-version GUI Shop (1.20.x - 26.x) with ViaVersion protocol locking, Hourly Flash Sale, Quick Sell & Bilingual Support.
 
 commands:
   shop:
-    description: Open shop, browse flash sales, search, switch language, or manage categories and items
-    usage: /shop [category|flashsale|search|lang|additem|edititem|editcat|delitem|editor|reload]
-    permission: kwokkushop.use
+    description: Open the server shop or manage shop items
+    usage: /shop [search|flashsale|lang|reload]
+    aliases: [cuahang, market]
   sell:
-    description: Sell items via GUI chest, held hand, full inventory, or check prices
-    usage: /sell <gui|hand|all|price>
-    permission: kwokkushop.sell
+    description: Sell items quickly or open the sell chest GUI
+    usage: /sell [gui|hand|all|price]
+    aliases: [bando]
 
 permissions:
-  kwokkushop.use:
-    description: Allow opening /shop, flash sales, and searching items
-    default: true
-  kwokkushop.sell:
-    description: Allow using /sell commands
-    default: true
   kwokkushop.admin:
-    description: Allow managing shop items/categories, resetting flash sales, switching language, and reloading config
+    description: Full access to KwokkuShop management commands
     default: op
