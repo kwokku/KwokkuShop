@@ -4,6 +4,7 @@ import net.md_5.bungee.api.ChatColor;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
+import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -46,7 +47,7 @@ public class ShopManager {
     private String currentLang = "vi";
 
     private static final Pattern HEX_PATTERN = Pattern.compile("&#([A-Fa-f0-9]{6})");
-    private static final int[] CONTENT_SLOTS = {
+    public static final int[] CONTENT_SLOTS = {
             10, 11, 12, 13, 14, 15, 16,
             19, 20, 21, 22, 23, 24, 25,
             28, 29, 30, 31, 32, 33, 34,
@@ -76,8 +77,8 @@ public class ShopManager {
                 if (c == null) continue;
                 Material icon = Material.matchMaterial(c.getString("icon", "CHEST"));
                 if (icon == null) icon = Material.CHEST;
-                int slot = c.getInt("slot", 10);
-                if (slot == 31) slot = 32;
+                int slot = c.getInt("slot", 12);
+                if (slot == 31) slot = 23;
                 String nameVi = c.getString("name-vi", catId);
                 String nameEn = c.getString("name-en", catId);
                 ShopCategory category = new ShopCategory(catId, icon, slot, nameVi, nameEn);
@@ -93,7 +94,7 @@ public class ShopManager {
                         double sell = is.getDouble("sell", -1);
                         String nVi = is.getString("name-vi", formatMaterialName(matName));
                         String nEn = is.getString("name-en", formatMaterialName(matName));
-                        int minProto = is.getInt("min-protocol", 763); // Mặc định 1.20+ (763)
+                        int minProto = is.getInt("min-protocol", 763);
                         String minVerLabel = is.getString("min-version", getVersionLabelFromProtocol(minProto));
 
                         ShopItem item = new ShopItem(itemId, catId, matName, mat, buy, sell, nVi, nEn, minProto, minVerLabel);
@@ -107,7 +108,7 @@ public class ShopManager {
                 categories.put(catId, category);
             }
         }
-        rotateFlashSales();
+        rotateFlashSales(false);
     }
 
     public void loadLanguageFile(String lang) {
@@ -120,6 +121,9 @@ public class ShopManager {
             File f = new File(langDir, "messages_" + l + ".yml");
             if (!f.exists()) {
                 plugin.saveResource("lang/messages_" + l + ".yml", false);
+            } else {
+                // Tự động bổ sung key mới & nâng cấp click-guide từ 1 dòng dài sang 3 dòng dọc
+                syncLangDefaults(f, "lang/messages_" + l + ".yml");
             }
         }
 
@@ -132,9 +136,58 @@ public class ShopManager {
         } catch (IOException ignored) {}
     }
 
+    private void syncLangDefaults(File file, String resourcePath) {
+        try (InputStream defStream = plugin.getResource(resourcePath)) {
+            if (defStream == null) return;
+            YamlConfiguration existing = YamlConfiguration.loadConfiguration(file);
+            YamlConfiguration defaults = YamlConfiguration.loadConfiguration(new InputStreamReader(defStream, StandardCharsets.UTF_8));
+            boolean changed = false;
+
+            // Nếu click-guide ở bản cũ là 1 chuỗi dài thì chuyển sang danh sách 3 dòng gọn gàng
+            if (!existing.isList("item-lore.click-guide") && defaults.isList("item-lore.click-guide")) {
+                existing.set("item-lore.click-guide", defaults.getStringList("item-lore.click-guide"));
+                changed = true;
+            }
+
+            for (String key : defaults.getKeys(true)) {
+                if (!defaults.isConfigurationSection(key) && !existing.contains(key)) {
+                    existing.set(key, defaults.get(key));
+                    changed = true;
+                }
+            }
+            if (changed) {
+                existing.save(file);
+            }
+        } catch (IOException ignored) {}
+    }
+
     public String msg(String path) {
         String raw = langConfig != null ? langConfig.getString(path, path) : path;
         return color(raw);
+    }
+
+    public List<String> msgList(String path) {
+        if (langConfig == null) return Collections.emptyList();
+        List<String> raw = langConfig.getStringList(path);
+        List<String> colored = new ArrayList<>(raw.size());
+        for (String line : raw) {
+            colored.add(color(line));
+        }
+        return colored;
+    }
+
+    public void sendHelpMessage(CommandSender sender) {
+        sender.sendMessage(msg("help.header"));
+        for (String line : msgList("help.player")) {
+            sender.sendMessage(line);
+        }
+        if (sender.hasPermission("kwokkushop.admin")) {
+            sender.sendMessage(msg("help.admin-header"));
+            for (String line : msgList("help.admin")) {
+                sender.sendMessage(line);
+            }
+        }
+        sender.sendMessage(msg("help.footer"));
     }
 
     public String color(String text) {
@@ -146,6 +199,23 @@ public class ShopManager {
         }
         matcher.appendTail(buffer);
         return ChatColor.translateAlternateColorCodes('&', buffer.toString());
+    }
+
+    public void playSound(Player player, String soundKey, float volume, float pitch) {
+        try {
+            player.playSound(player.getLocation(), soundKey, volume, pitch);
+        } catch (Throwable ignored) {}
+    }
+
+    @SuppressWarnings("deprecation")
+    public void addGlow(ItemMeta meta) {
+        try {
+            Enchantment ench = Enchantment.getByKey(NamespacedKey.minecraft("unbreaking"));
+            if (ench != null) {
+                meta.addEnchant(ench, 1, true);
+                meta.addItemFlags(ItemFlag.HIDE_ENCHANTS);
+            }
+        } catch (Throwable ignored) {}
     }
 
     public int getPlayerProtocol(Player player) {
@@ -164,7 +234,8 @@ public class ShopManager {
     }
 
     public int getServerProtocol() {
-        String ver = Bukkit.getMinecraftVersion();
+        String bukkitVer = Bukkit.getBukkitVersion();
+        String ver = bukkitVer.contains("-") ? bukkitVer.split("-")[0] : bukkitVer;
         if (ver.startsWith("26.")) return 800;
         if (ver.equals("1.21.11") || ver.equals("1.21.10")) return 775;
         if (ver.equals("1.21.9") || ver.equals("1.21.8")) return 773;
@@ -252,12 +323,18 @@ public class ShopManager {
             }
 
             lore.add("");
-            lore.add(color(msg("item-lore.click-guide")));
+            // Xếp 3 dòng hướng dẫn mua/bán theo chiều dọc gọn gàng
+            List<String> guides = msgList("item-lore.click-guide");
+            if (!guides.isEmpty()) {
+                lore.addAll(guides);
+            } else {
+                lore.add(msg("item-lore.click-guide"));
+            }
+
             meta.setLore(lore);
 
             if (discount != null) {
-                meta.addEnchant(Enchantment.UNBREAKING, 1, true);
-                meta.addItemFlags(ItemFlag.HIDE_ENCHANTS);
+                addGlow(meta);
             }
 
             meta.getPersistentDataContainer().set(itemKey, PersistentDataType.STRING, item.id);
@@ -266,28 +343,7 @@ public class ShopManager {
         return stack;
     }
 
-    public void openMainMenu(Player player) {
-        Inventory inv = Bukkit.createInventory(new ShopHolder("MAIN", null, 0), 45, msg("gui.main-title"));
-        fillBorder(inv, 45);
-
-        for (ShopCategory cat : categories.values()) {
-            ItemStack icon = new ItemStack(cat.icon);
-            ItemMeta meta = icon.getItemMeta();
-            if (meta != null) {
-                String name = currentLang.equals("en") ? cat.nameEn : cat.nameVi;
-                meta.setDisplayName(color(name));
-                List<String> lore = new ArrayList<>();
-                lore.add(color(msg("gui.category-items-count").replace("%count%", String.valueOf(cat.items.size()))));
-                lore.add(color(msg("gui.click-to-open")));
-                meta.setLore(lore);
-                meta.getPersistentDataContainer().set(categoryKey, PersistentDataType.STRING, cat.id);
-                icon.setItemMeta(meta);
-            }
-            if (cat.slot >= 0 && cat.slot < 45 && cat.slot != 31) {
-                inv.setItem(cat.slot, icon);
-            }
-        }
-
+    public ItemStack buildFlashSaleClockItem(boolean includeOpenHint) {
         ItemStack clock = new ItemStack(Material.CLOCK);
         ItemMeta cMeta = clock.getItemMeta();
         if (cMeta != null) {
@@ -302,16 +358,98 @@ public class ShopManager {
                 int pct = (int) Math.round(entry.getValue() * 100);
                 lore.add(color("&e⚡ &f" + iName + " &a(-" + pct + "%)"));
             }
-            lore.add("");
-            lore.add(msg("gui.click-to-open"));
+            if (includeOpenHint) {
+                lore.add("");
+                lore.add(msg("gui.click-to-open"));
+                cMeta.getPersistentDataContainer().set(actionKey, PersistentDataType.STRING, "OPEN_FLASHSALE");
+            }
             cMeta.setLore(lore);
-            cMeta.addEnchant(Enchantment.UNBREAKING, 1, true);
-            cMeta.addItemFlags(ItemFlag.HIDE_ENCHANTS);
-            cMeta.getPersistentDataContainer().set(actionKey, PersistentDataType.STRING, "OPEN_FLASHSALE");
+            addGlow(cMeta);
             clock.setItemMeta(cMeta);
         }
-        inv.setItem(31, clock);
+        return clock;
+    }
 
+    public ItemStack buildQuickSellButton() {
+        ItemStack item = new ItemStack(Material.GOLD_INGOT);
+        ItemMeta meta = item.getItemMeta();
+        if (meta != null) {
+            meta.setDisplayName(msg("gui.quick-sell-button"));
+            meta.setLore(msgList("gui.quick-sell-lore"));
+            meta.getPersistentDataContainer().set(actionKey, PersistentDataType.STRING, "OPEN_SELL_GUI");
+            item.setItemMeta(meta);
+        }
+        return item;
+    }
+
+    public ItemStack buildHelpButton() {
+        ItemStack item = new ItemStack(Material.BOOK);
+        ItemMeta meta = item.getItemMeta();
+        if (meta != null) {
+            meta.setDisplayName(msg("gui.help-button"));
+            meta.setLore(msgList("gui.help-button-lore"));
+            meta.getPersistentDataContainer().set(actionKey, PersistentDataType.STRING, "OPEN_HELP");
+            item.setItemMeta(meta);
+        }
+        return item;
+    }
+
+    /**
+     * Chạy mỗi 1 giây: cập nhật bộ đếm ngược trực tiếp trong GUI và tự động reset khi hết giờ.
+     */
+    public void tickFlashSale() {
+        if (!plugin.getConfig().getBoolean("flash-sale.enabled", true)) return;
+
+        if (System.currentTimeMillis() >= flashSaleEndTime) {
+            rotateFlashSales(true);
+            return;
+        }
+
+        ItemStack mainClock = buildFlashSaleClockItem(true);
+        ItemStack flashClock = buildFlashSaleClockItem(false);
+
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            Inventory top = player.getOpenInventory().getTopInventory();
+            if (top.getHolder() instanceof ShopHolder) {
+                ShopHolder holder = (ShopHolder) top.getHolder();
+                if (holder.type.equals("MAIN")) {
+                    top.setItem(31, mainClock);
+                } else if (holder.type.equals("FLASHSALE")) {
+                    top.setItem(4, flashClock);
+                }
+            }
+        }
+    }
+
+    public void openMainMenu(Player player) {
+        Inventory inv = Bukkit.createInventory(new ShopHolder("MAIN", null, 0), 45, msg("gui.main-title"));
+        fillBorder(inv, 45);
+
+        // 6 danh mục xếp gọn 2 hàng sát nhau căn giữa: (12, 13, 14) & (21, 22, 23)
+        for (ShopCategory cat : categories.values()) {
+            ItemStack icon = new ItemStack(cat.icon);
+            ItemMeta meta = icon.getItemMeta();
+            if (meta != null) {
+                String name = currentLang.equals("en") ? cat.nameEn : cat.nameVi;
+                meta.setDisplayName(color(name));
+                List<String> lore = new ArrayList<>();
+                lore.add(color(msg("gui.category-items-count").replace("%count%", String.valueOf(cat.items.size()))));
+                lore.add(color(msg("gui.click-to-open")));
+                meta.setLore(lore);
+                meta.getPersistentDataContainer().set(categoryKey, PersistentDataType.STRING, cat.id);
+                icon.setItemMeta(meta);
+            }
+            if (cat.slot >= 0 && cat.slot < 36 && cat.slot != 31) {
+                inv.setItem(cat.slot, icon);
+            }
+        }
+
+        // Ô 31: Đồng Hồ Giờ Vàng Giảm Giá (chính giữa hàng 4)
+        if (plugin.getConfig().getBoolean("flash-sale.enabled", true)) {
+            inv.setItem(31, buildFlashSaleClockItem(true));
+        }
+
+        // Thanh công cụ hàng dưới cùng đối xứng 4 nút: 37 (Ví tiền) - 39 (Thỏi vàng Bán nhanh) - 41 (Sách Hướng dẫn) - 43 (Đóng)
         ItemStack head = new ItemStack(Material.PLAYER_HEAD);
         SkullMeta sMeta = (SkullMeta) head.getItemMeta();
         if (sMeta != null) {
@@ -321,7 +459,10 @@ public class ShopManager {
             sMeta.setLore(Collections.singletonList(color(msg("gui.wallet-balance").replace("%balance%", formatMoney(bal)))));
             head.setItemMeta(sMeta);
         }
-        inv.setItem(40, head);
+        inv.setItem(37, head);
+        inv.setItem(39, buildQuickSellButton());
+        inv.setItem(41, buildHelpButton());
+        inv.setItem(43, createNavButton(Material.BARRIER, msg("gui.close-menu"), "CLOSE_MENU"));
 
         player.openInventory(inv);
     }
@@ -349,7 +490,9 @@ public class ShopManager {
         }
 
         if (safePage > 0) inv.setItem(45, createNavButton(Material.ARROW, msg("gui.prev-page"), "PREV_PAGE"));
+        inv.setItem(47, buildQuickSellButton());
         inv.setItem(49, createNavButton(Material.BARRIER, msg("gui.back-main"), "BACK_MAIN"));
+        inv.setItem(51, buildHelpButton());
         if (safePage + 1 < totalPages) inv.setItem(53, createNavButton(Material.ARROW, msg("gui.next-page"), "NEXT_PAGE"));
         player.openInventory(inv);
     }
@@ -357,15 +500,23 @@ public class ShopManager {
     public void openFlashSaleMenu(Player player) {
         Inventory inv = Bukkit.createInventory(new ShopHolder("FLASHSALE", null, 0), 36, msg("gui.flash-sale-title"));
         fillBorder(inv, 36);
+        inv.setItem(4, buildFlashSaleClockItem(false));
+        populateFlashSaleSlots(player, inv);
+        inv.setItem(29, buildQuickSellButton());
+        inv.setItem(31, createNavButton(Material.BARRIER, msg("gui.back-main"), "BACK_MAIN"));
+        inv.setItem(33, buildHelpButton());
+        player.openInventory(inv);
+    }
+
+    private void populateFlashSaleSlots(Player player, Inventory inv) {
         int[] slots = {11, 12, 13, 14, 15};
+        for (int s : slots) inv.setItem(s, null);
         int idx = 0;
         for (String itemId : activeFlashSales.keySet()) {
             if (idx >= slots.length) break;
             ShopItem item = allItems.get(itemId);
             if (item != null) inv.setItem(slots[idx++], buildShopDisplayItem(player, item));
         }
-        inv.setItem(31, createNavButton(Material.BARRIER, msg("gui.back-main"), "BACK_MAIN"));
-        player.openInventory(inv);
     }
 
     public void openSearchMenu(Player player, String keyword, int page) {
@@ -391,7 +542,9 @@ public class ShopManager {
             inv.setItem(CONTENT_SLOTS[i], buildShopDisplayItem(player, matches.get(idx)));
         }
         if (safePage > 0) inv.setItem(45, createNavButton(Material.ARROW, msg("gui.prev-page"), "PREV_PAGE"));
+        inv.setItem(47, buildQuickSellButton());
         inv.setItem(49, createNavButton(Material.BARRIER, msg("gui.back-main"), "BACK_MAIN"));
+        inv.setItem(51, buildHelpButton());
         if (safePage + 1 < totalPages) inv.setItem(53, createNavButton(Material.ARROW, msg("gui.next-page"), "NEXT_PAGE"));
         player.openInventory(inv);
     }
@@ -424,7 +577,86 @@ public class ShopManager {
         player.openInventory(inv);
     }
 
-    public void rotateFlashSales() {
+    public void openEditorMenu(Player player, String catId, int page, int selectedIdx) {
+        ShopCategory cat = categories.get(catId);
+        if (cat == null) return;
+        int totalPages = Math.max(1, (int) Math.ceil((double) Math.max(1, cat.items.size()) / CONTENT_SLOTS.length));
+        int safePage = Math.max(0, Math.min(page, totalPages - 1));
+
+        String catName = ChatColor.stripColor(color(currentLang.equals("en") ? cat.nameEn : cat.nameVi));
+        String title = msg("gui.editor-title")
+                .replace("%category%", catName)
+                .replace("%page%", String.valueOf(safePage + 1))
+                .replace("%total%", String.valueOf(totalPages));
+
+        Inventory inv = Bukkit.createInventory(new EditorHolder(catId, safePage, selectedIdx), 54, title);
+        fillBorder(inv, 54);
+
+        int start = safePage * CONTENT_SLOTS.length;
+        int usedOnPage = 0;
+        for (int i = 0; i < CONTENT_SLOTS.length; i++) {
+            int idx = start + i;
+            if (idx >= cat.items.size()) break;
+            usedOnPage++;
+            ShopItem item = cat.items.get(idx);
+            Material mat = item.material != null ? item.material : Material.BARRIER;
+            ItemStack stack = new ItemStack(mat);
+            ItemMeta meta = stack.getItemMeta();
+            if (meta != null) {
+                String dName = currentLang.equals("en") ? item.nameEn : item.nameVi;
+                boolean isSelected = (idx == selectedIdx);
+                meta.setDisplayName(color((isSelected ? "&a&l[✔] " : "&e") + dName));
+                List<String> lore = new ArrayList<>();
+                lore.add(color("&7ID: &f" + item.id));
+                lore.add(color("&7Slot: &e#" + (idx + 1)));
+                lore.add("");
+                lore.add(msg("gui.editor-guide-1"));
+                lore.add(msg("gui.editor-guide-2"));
+                meta.setLore(lore);
+                if (isSelected) addGlow(meta);
+                meta.getPersistentDataContainer().set(itemKey, PersistentDataType.STRING, item.id);
+                stack.setItemMeta(meta);
+            }
+            inv.setItem(CONTENT_SLOTS[i], stack);
+        }
+
+        ItemStack info = new ItemStack(usedOnPage >= 28 ? Material.REDSTONE_TORCH : Material.BOOK);
+        ItemMeta im = info.getItemMeta();
+        if (im != null) {
+            im.setDisplayName(color(msg("gui.editor-capacity").replace("%used%", String.valueOf(usedOnPage))));
+            List<String> lore = new ArrayList<>();
+            if (usedOnPage >= 28) lore.add(msg("gui.editor-full-warning"));
+            lore.add(msg("gui.editor-guide-1"));
+            lore.add(msg("gui.editor-guide-2"));
+            im.setLore(lore);
+            info.setItemMeta(im);
+        }
+        inv.setItem(4, info);
+
+        if (safePage > 0) inv.setItem(45, createNavButton(Material.ARROW, msg("gui.prev-page"), "EDITOR_PREV"));
+        inv.setItem(49, createNavButton(Material.BARRIER, msg("gui.back-main"), "BACK_MAIN"));
+        if (safePage + 1 < totalPages) inv.setItem(53, createNavButton(Material.ARROW, msg("gui.next-page"), "EDITOR_NEXT"));
+        player.openInventory(inv);
+    }
+
+    public void saveCategoryItemsOrder(ShopCategory cat) {
+        String basePath = "categories." + cat.id + ".items";
+        plugin.getConfig().set(basePath, null);
+        for (ShopItem item : cat.items) {
+            String p = basePath + "." + item.id;
+            plugin.getConfig().set(p + ".material", item.materialName);
+            plugin.getConfig().set(p + ".buy", item.buyPrice);
+            plugin.getConfig().set(p + ".sell", item.sellPrice);
+            plugin.getConfig().set(p + ".name-vi", item.nameVi);
+            plugin.getConfig().set(p + ".name-en", item.nameEn);
+            if (item.minProtocol > 763) {
+                plugin.getConfig().set(p + ".min-protocol", item.minProtocol);
+            }
+        }
+        plugin.saveConfig();
+    }
+
+    public void rotateFlashSales(boolean announce) {
         activeFlashSales.clear();
         List<ShopItem> buyable = new ArrayList<>();
         for (ShopItem item : allItems.values()) {
@@ -432,9 +664,10 @@ public class ShopManager {
         }
         Collections.shuffle(buyable);
         boolean preventArbitrage = plugin.getConfig().getBoolean("flash-sale.prevent-arbitrage", true);
+        int targetCount = Math.max(1, Math.min(5, plugin.getConfig().getInt("flash-sale.items-count", 5)));
 
         for (ShopItem item : buyable) {
-            if (activeFlashSales.size() >= 5) break;
+            if (activeFlashSales.size() >= targetCount) break;
             double discount;
             if (item.buyPrice < 50) discount = ThreadLocalRandom.current().nextDouble(0.45, 0.60);
             else if (item.buyPrice < 500) discount = ThreadLocalRandom.current().nextDouble(0.25, 0.40);
@@ -451,7 +684,28 @@ public class ShopManager {
             }
             activeFlashSales.put(item.id, Math.round(discount * 100.0) / 100.0);
         }
-        flashSaleEndTime = System.currentTimeMillis() + 3600_000L;
+
+        long intervalMinutes = Math.max(1, plugin.getConfig().getInt("flash-sale.interval-minutes", 60));
+        flashSaleEndTime = System.currentTimeMillis() + (intervalMinutes * 60_000L);
+
+        ItemStack mainClock = buildFlashSaleClockItem(true);
+        ItemStack flashClock = buildFlashSaleClockItem(false);
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            Inventory top = player.getOpenInventory().getTopInventory();
+            if (top.getHolder() instanceof ShopHolder) {
+                ShopHolder holder = (ShopHolder) top.getHolder();
+                if (holder.type.equals("MAIN")) {
+                    top.setItem(31, mainClock);
+                } else if (holder.type.equals("FLASHSALE")) {
+                    top.setItem(4, flashClock);
+                    populateFlashSaleSlots(player, top);
+                }
+            }
+        }
+
+        if (announce && plugin.getConfig().getBoolean("flash-sale.broadcast", true)) {
+            Bukkit.broadcastMessage(msg("messages.prefix") + msg("messages.flash-sale-reset"));
+        }
     }
 
     public double getEffectiveBuyPrice(ShopItem item) {
@@ -471,8 +725,13 @@ public class ShopManager {
 
     public String getRemainingFlashSaleTime() {
         long diff = Math.max(0, flashSaleEndTime - System.currentTimeMillis());
-        long mins = (diff / 1000) / 60;
-        long secs = (diff / 1000) % 60;
+        long totalSecs = diff / 1000;
+        long hours = totalSecs / 3600;
+        long mins = (totalSecs % 3600) / 60;
+        long secs = totalSecs % 60;
+        if (hours > 0) {
+            return String.format("%02dh %02dm %02ds", hours, mins, secs);
+        }
         return String.format("%02dm %02ds", mins, secs);
     }
 
@@ -515,7 +774,7 @@ public class ShopManager {
         return String.format("$%,.2f", amount);
     }
 
-    private String formatMaterialName(String mat) {
+    public String formatMaterialName(String mat) {
         String[] parts = mat.toLowerCase(Locale.ROOT).split("_");
         StringBuilder sb = new StringBuilder();
         for (String p : parts) {
@@ -591,6 +850,23 @@ public class ShopManager {
             this.type = type;
             this.data = data;
             this.page = page;
+        }
+
+        @Override
+        public Inventory getInventory() {
+            return null;
+        }
+    }
+
+    public static class EditorHolder implements InventoryHolder {
+        public final String categoryId;
+        public final int page;
+        public final int selectedIndex;
+
+        public EditorHolder(String categoryId, int page, int selectedIndex) {
+            this.categoryId = categoryId;
+            this.page = page;
+            this.selectedIndex = selectedIndex;
         }
 
         @Override

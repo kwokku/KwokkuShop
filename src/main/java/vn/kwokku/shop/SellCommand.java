@@ -2,7 +2,6 @@ package vn.kwokku.shop;
 
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
-import org.bukkit.Sound;
 import org.bukkit.block.ShulkerBox;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
@@ -13,6 +12,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
@@ -23,6 +23,7 @@ import org.bukkit.persistence.PersistentDataType;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 
 public class SellCommand implements CommandExecutor, TabCompleter, Listener {
 
@@ -46,7 +47,7 @@ public class SellCommand implements CommandExecutor, TabCompleter, Listener {
             return true;
         }
 
-        String sub = args[0].toLowerCase();
+        String sub = args[0].toLowerCase(Locale.ROOT);
         if (sub.equals("hand")) {
             ItemStack hand = player.getInventory().getItemInMainHand();
             if (!isSellable(hand)) {
@@ -54,7 +55,7 @@ public class SellCommand implements CommandExecutor, TabCompleter, Listener {
                 return true;
             }
             ShopManager.ShopItem si = manager.findSellableByMaterial(hand.getType());
-            if (si == null) {
+            if (si == null || manager.getEffectiveSellPrice(si) <= 0) {
                 player.sendMessage(manager.msg("messages.prefix") + manager.msg("messages.no-item-to-sell"));
                 return true;
             }
@@ -62,7 +63,7 @@ public class SellCommand implements CommandExecutor, TabCompleter, Listener {
             double total = manager.getEffectiveSellPrice(si) * amt;
             player.getInventory().setItemInMainHand(null);
             plugin.getEconomy().depositPlayer(player, total);
-            player.playSound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1.0f, 1.3f);
+            manager.playSound(player, "entity.experience_orb.pickup", 1.0f, 1.3f);
             String name = manager.color(manager.getCurrentLang().equals("en") ? si.nameEn : si.nameVi);
             player.sendMessage(manager.msg("messages.prefix") + manager.msg("messages.sold-success")
                     .replace("%amount%", String.valueOf(amt))
@@ -92,7 +93,7 @@ public class SellCommand implements CommandExecutor, TabCompleter, Listener {
             }
             player.getInventory().setStorageContents(contents);
             plugin.getEconomy().depositPlayer(player, total);
-            player.playSound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1.0f, 1.4f);
+            manager.playSound(player, "entity.experience_orb.pickup", 1.0f, 1.4f);
             player.sendMessage(manager.msg("messages.prefix") + manager.msg("messages.sell-gui-total")
                     .replace("%price%", manager.formatMoney(total)));
             return true;
@@ -116,7 +117,7 @@ public class SellCommand implements CommandExecutor, TabCompleter, Listener {
         return true;
     }
 
-    private void openSellGui(Player player) {
+    public void openSellGui(Player player) {
         Inventory inv = Bukkit.createInventory(new SellHolder(), 54, manager.msg("gui.sell-gui-title"));
         ItemStack pane = new ItemStack(Material.GRAY_STAINED_GLASS_PANE);
         ItemMeta pm = pane.getItemMeta();
@@ -125,9 +126,45 @@ public class SellCommand implements CommandExecutor, TabCompleter, Listener {
             pane.setItemMeta(pm);
         }
         for (int i = 45; i < 54; i++) inv.setItem(i, pane);
-        inv.setItem(48, manager.createNavButton(Material.LIME_CONCRETE, manager.msg("gui.sell-confirm-btn"), "SELL_CONFIRM"));
+        inv.setItem(48, buildConfirmButton(0.0));
         inv.setItem(50, manager.createNavButton(Material.RED_CONCRETE, manager.msg("gui.sell-cancel-btn"), "SELL_CANCEL"));
         player.openInventory(inv);
+    }
+
+    private ItemStack buildConfirmButton(double previewTotal) {
+        ItemStack btn = manager.createNavButton(Material.LIME_CONCRETE, manager.msg("gui.sell-confirm-btn"), "SELL_CONFIRM");
+        ItemMeta meta = btn.getItemMeta();
+        if (meta != null) {
+            meta.setLore(Collections.singletonList(
+                    manager.color(manager.msg("gui.sell-confirm-preview").replace("%total%", manager.formatMoney(previewTotal)))
+            ));
+            btn.setItemMeta(meta);
+        }
+        return btn;
+    }
+
+    private void updatePreviewTotal(Inventory inv) {
+        double total = 0;
+        for (int i = 0; i < 45; i++) {
+            ItemStack is = inv.getItem(i);
+            if (!isSellable(is)) continue;
+            ShopManager.ShopItem si = manager.findSellableByMaterial(is.getType());
+            if (si != null && manager.getEffectiveSellPrice(si) > 0) {
+                total += manager.getEffectiveSellPrice(si) * is.getAmount();
+            }
+        }
+        inv.setItem(48, buildConfirmButton(total));
+    }
+
+    public void safeCloseAllSellGuis() {
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            Inventory top = p.getOpenInventory().getTopInventory();
+            if (top.getHolder() instanceof SellHolder) {
+                returnItems(p, top);
+                p.closeInventory();
+                p.sendMessage(manager.msg("messages.prefix") + manager.msg("messages.lang-reopen-notice"));
+            }
+        }
     }
 
     @EventHandler
@@ -141,13 +178,27 @@ public class SellCommand implements CommandExecutor, TabCompleter, Listener {
             if (action == null) return;
             Player player = (Player) event.getWhoClicked();
             if (action.equals("SELL_CONFIRM")) {
-                processSellInventory(player, event.getInventory());
+                processSellInventory(player, event.getInventory(), false);
                 player.closeInventory();
             } else if (action.equals("SELL_CANCEL")) {
                 returnItems(player, event.getInventory());
                 player.closeInventory();
             }
+        } else {
+            Bukkit.getScheduler().runTask(plugin, () -> updatePreviewTotal(event.getInventory()));
         }
+    }
+
+    @EventHandler
+    public void onSellDrag(InventoryDragEvent event) {
+        if (!(event.getInventory().getHolder() instanceof SellHolder)) return;
+        for (int slot : event.getRawSlots()) {
+            if (slot >= 45 && slot < 54) {
+                event.setCancelled(true);
+                return;
+            }
+        }
+        Bukkit.getScheduler().runTask(plugin, () -> updatePreviewTotal(event.getInventory()));
     }
 
     @EventHandler
@@ -155,13 +206,13 @@ public class SellCommand implements CommandExecutor, TabCompleter, Listener {
         if (!(event.getInventory().getHolder() instanceof SellHolder)) return;
         Player player = (Player) event.getPlayer();
         if (plugin.getConfig().getBoolean("sell-gui.sell-on-close", false)) {
-            processSellInventory(player, event.getInventory());
+            processSellInventory(player, event.getInventory(), true);
         } else {
             returnItems(player, event.getInventory());
         }
     }
 
-    private void processSellInventory(Player player, Inventory inv) {
+    private void processSellInventory(Player player, Inventory inv, boolean silentIfEmpty) {
         double total = 0;
         for (int i = 0; i < 45; i++) {
             ItemStack is = inv.getItem(i);
@@ -178,10 +229,10 @@ public class SellCommand implements CommandExecutor, TabCompleter, Listener {
         }
         if (total > 0) {
             plugin.getEconomy().depositPlayer(player, total);
-            player.playSound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1.0f, 1.4f);
+            manager.playSound(player, "entity.experience_orb.pickup", 1.0f, 1.4f);
             player.sendMessage(manager.msg("messages.prefix") + manager.msg("messages.sell-gui-total")
                     .replace("%price%", manager.formatMoney(total)));
-        } else {
+        } else if (!silentIfEmpty) {
             player.sendMessage(manager.msg("messages.prefix") + manager.msg("messages.sell-gui-empty"));
         }
     }

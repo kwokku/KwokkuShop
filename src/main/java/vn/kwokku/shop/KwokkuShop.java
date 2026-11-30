@@ -5,14 +5,24 @@ import org.bukkit.Bukkit;
 import org.bukkit.plugin.RegisteredServiceProvider;
 import org.bukkit.plugin.java.JavaPlugin;
 
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
+
 public class KwokkuShop extends JavaPlugin {
+
+    private static final int LATEST_CONFIG_VERSION = 4;
 
     private Economy economy;
     private ShopManager shopManager;
+    private SellCommand sellCommand;
+    private UpdateChecker updateChecker;
 
     @Override
     public void onEnable() {
         saveDefaultConfig();
+        backupConfigIfNeeded();
 
         if (!setupEconomy()) {
             getLogger().severe("Vault or an Economy plugin was not found! Disabling KwokkuShop.");
@@ -23,11 +33,11 @@ public class KwokkuShop extends JavaPlugin {
         this.shopManager = new ShopManager(this);
         this.shopManager.loadAll();
 
-        getServer().getPluginManager().registerEvents(new ShopListener(this, shopManager), this);
-        SellCommand sellCommand = new SellCommand(this, shopManager);
+        this.sellCommand = new SellCommand(this, shopManager);
+        getServer().getPluginManager().registerEvents(new ShopListener(this, shopManager, sellCommand), this);
         getServer().getPluginManager().registerEvents(sellCommand, this);
 
-        ShopCommand shopCommand = new ShopCommand(this, shopManager);
+        ShopCommand shopCommand = new ShopCommand(this, shopManager, sellCommand);
         if (getCommand("shop") != null) {
             getCommand("shop").setExecutor(shopCommand);
             getCommand("shop").setTabCompleter(shopCommand);
@@ -37,19 +47,57 @@ public class KwokkuShop extends JavaPlugin {
             getCommand("sell").setTabCompleter(sellCommand);
         }
 
-        // Lịch tự xoay vòng Flash Sale mỗi 60 phút
-        long intervalTicks = Math.max(1, getConfig().getInt("flash-sale.interval-minutes", 60)) * 60L * 20L;
-        Bukkit.getScheduler().runTaskTimer(this, () -> {
-            if (getConfig().getBoolean("flash-sale.enabled", true)) {
-                shopManager.rotateFlashSales();
-                if (getConfig().getBoolean("flash-sale.broadcast", true)) {
-                    Bukkit.broadcastMessage(shopManager.msg("messages.prefix") + shopManager.msg("messages.flash-sale-reset"));
-                }
-            }
-        }, intervalTicks, intervalTicks);
+        // Chạy đồng hồ đếm ngược trực tiếp mỗi 1 giây trong GUI & tự động xoay vòng Flash Sale
+        Bukkit.getScheduler().runTaskTimer(this, () -> shopManager.tickFlashSale(), 20L, 20L);
 
-        getLogger().info("KwokkuShop v1.3.0 enabled! Loaded " + shopManager.getAllItems().size() + " items across "
+        // Kiểm tra cập nhật từ Modrinth
+        this.updateChecker = new UpdateChecker(this, shopManager);
+        getServer().getPluginManager().registerEvents(updateChecker, this);
+        if (getConfig().getBoolean("update-checker.enabled", true)) {
+            updateChecker.checkForUpdates();
+        }
+
+        getLogger().info("KwokkuShop v" + getDescription().getVersion() + " enabled! Loaded "
+                + shopManager.getAllItems().size() + " items across "
                 + shopManager.getCategories().size() + " categories.");
+    }
+
+    private void backupConfigIfNeeded() {
+        int currentVer = getConfig().getInt("config-version", 1);
+        if (currentVer < LATEST_CONFIG_VERSION) {
+            File cfgFile = new File(getDataFolder(), "config.yml");
+            File backupFile = new File(getDataFolder(), "config-backup-v" + currentVer + ".yml");
+            try {
+                if (cfgFile.exists()) {
+                    Files.copy(cfgFile.toPath(), backupFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                    getLogger().info("Backed up old config.yml to " + backupFile.getName());
+                }
+            } catch (IOException e) {
+                getLogger().warning("Could not backup old config.yml: " + e.getMessage());
+            }
+
+            // Tự động sắp lại 6 danh mục về bố cục 2 hàng gọn gàng (12, 13, 14 & 21, 22, 23) nếu đang dùng vị trí cũ bị lệch
+            migrateCategorySlot("ores", 11, 12);
+            migrateCategorySlot("farming", 13, 13);
+            migrateCategorySlot("building_blocks", 15, 14);
+            migrateCategorySlot("mob_drops", 29, 21);
+            migrateCategorySlot("redstone_tech", 30, 22);
+            migrateCategorySlot("utilities_rares", 33, 23);
+
+            getConfig().set("config-version", LATEST_CONFIG_VERSION);
+            if (!getConfig().contains("update-checker.enabled")) {
+                getConfig().set("update-checker.enabled", true);
+                getConfig().set("update-checker.modrinth-slug", "kwokkushop");
+            }
+            saveConfig();
+        }
+    }
+
+    private void migrateCategorySlot(String catId, int oldSlot, int newSlot) {
+        String path = "categories." + catId + ".slot";
+        if (getConfig().contains(path) && getConfig().getInt(path) == oldSlot) {
+            getConfig().set(path, newSlot);
+        }
     }
 
     private boolean setupEconomy() {
