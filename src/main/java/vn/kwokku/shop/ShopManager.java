@@ -62,6 +62,22 @@ public class ShopManager {
         this.lockedKey = new NamespacedKey(plugin, "shop_locked_version");
     }
 
+    /**
+     * Tự động xử lý tên vật phẩm đổi ID giữa các phiên bản (vd: SCUTE <-> TURTLE_SCUTE ở 1.20.5+, GRASS <-> SHORT_GRASS ở 1.20.3+).
+     */
+    public Material resolveMaterial(String rawName) {
+        if (rawName == null || rawName.isEmpty()) return null;
+        String upper = rawName.trim().toUpperCase(Locale.ROOT);
+        Material mat = Material.matchMaterial(upper);
+        if (mat != null) return mat;
+
+        if (upper.equals("SCUTE")) return Material.matchMaterial("TURTLE_SCUTE");
+        if (upper.equals("TURTLE_SCUTE")) return Material.matchMaterial("SCUTE");
+        if (upper.equals("GRASS")) return Material.matchMaterial("SHORT_GRASS");
+        if (upper.equals("SHORT_GRASS")) return Material.matchMaterial("GRASS");
+        return null;
+    }
+
     public void loadAll() {
         categories.clear();
         allItems.clear();
@@ -75,7 +91,7 @@ public class ShopManager {
             for (String catId : catSec.getKeys(false)) {
                 ConfigurationSection c = catSec.getConfigurationSection(catId);
                 if (c == null) continue;
-                Material icon = Material.matchMaterial(c.getString("icon", "CHEST"));
+                Material icon = resolveMaterial(c.getString("icon", "CHEST"));
                 if (icon == null) icon = Material.CHEST;
                 int slot = c.getInt("slot", 12);
                 if (slot == 31) slot = 23;
@@ -89,15 +105,16 @@ public class ShopManager {
                         ConfigurationSection is = itemsSec.getConfigurationSection(itemId);
                         if (is == null) continue;
                         String matName = is.getString("material", "STONE").toUpperCase(Locale.ROOT);
-                        Material mat = Material.matchMaterial(matName);
+                        Material mat = resolveMaterial(matName);
+                        String resolvedName = mat != null ? mat.name() : matName;
                         double buy = is.getDouble("buy", -1);
                         double sell = is.getDouble("sell", -1);
-                        String nVi = is.getString("name-vi", formatMaterialName(matName));
-                        String nEn = is.getString("name-en", formatMaterialName(matName));
+                        String nVi = is.getString("name-vi", formatMaterialName(resolvedName));
+                        String nEn = is.getString("name-en", formatMaterialName(resolvedName));
                         int minProto = is.getInt("min-protocol", 763);
                         String minVerLabel = is.getString("min-version", getVersionLabelFromProtocol(minProto));
 
-                        ShopItem item = new ShopItem(itemId, catId, matName, mat, buy, sell, nVi, nEn, minProto, minVerLabel);
+                        ShopItem item = new ShopItem(itemId, catId, resolvedName, mat, buy, sell, nVi, nEn, minProto, minVerLabel);
                         category.items.add(item);
                         allItems.put(itemId, item);
                         if (mat != null && sell > 0) {
@@ -122,7 +139,6 @@ public class ShopManager {
             if (!f.exists()) {
                 plugin.saveResource("lang/messages_" + l + ".yml", false);
             } else {
-                // Tự động bổ sung key mới & nâng cấp click-guide từ 1 dòng dài sang 3 dòng dọc
                 syncLangDefaults(f, "lang/messages_" + l + ".yml");
             }
         }
@@ -143,7 +159,6 @@ public class ShopManager {
             YamlConfiguration defaults = YamlConfiguration.loadConfiguration(new InputStreamReader(defStream, StandardCharsets.UTF_8));
             boolean changed = false;
 
-            // Nếu click-guide ở bản cũ là 1 chuỗi dài thì chuyển sang danh sách 3 dòng gọn gàng
             if (!existing.isList("item-lore.click-guide") && defaults.isList("item-lore.click-guide")) {
                 existing.set("item-lore.click-guide", defaults.getStringList("item-lore.click-guide"));
                 changed = true;
@@ -236,17 +251,30 @@ public class ShopManager {
     public int getServerProtocol() {
         String bukkitVer = Bukkit.getBukkitVersion();
         String ver = bukkitVer.contains("-") ? bukkitVer.split("-")[0] : bukkitVer;
-        if (ver.startsWith("26.")) return 800;
-        if (ver.equals("1.21.11") || ver.equals("1.21.10")) return 775;
-        if (ver.equals("1.21.9") || ver.equals("1.21.8")) return 773;
-        if (ver.equals("1.21.7") || ver.equals("1.21.6")) return 771;
-        if (ver.equals("1.21.5")) return 770;
-        if (ver.equals("1.21.4")) return 769;
-        if (ver.equals("1.21.2") || ver.equals("1.21.3")) return 768;
-        if (ver.startsWith("1.21")) return 767;
-        if (ver.equals("1.20.5") || ver.equals("1.20.6")) return 766;
-        if (ver.equals("1.20.3") || ver.equals("1.20.4")) return 765;
-        return 763;
+        String[] parts = ver.split("\\.");
+        try {
+            int major = parts.length > 0 ? Integer.parseInt(parts[0].replaceAll("[^0-9]", "")) : 1;
+            int minor = parts.length > 1 ? Integer.parseInt(parts[1].replaceAll("[^0-9]", "")) : 21;
+            int patch = parts.length > 2 ? Integer.parseInt(parts[2].replaceAll("[^0-9]", "")) : 0;
+
+            if (major >= 26) return 800;
+            if (major == 1 && minor >= 22) return 790;
+            if (major == 1 && minor == 21) {
+                if (patch >= 10) return 775;
+                if (patch >= 8) return 773;
+                if (patch >= 6) return 771;
+                if (patch == 5) return 770;
+                if (patch == 4) return 769;
+                if (patch >= 2) return 768;
+                return 767;
+            }
+            if (major == 1 && minor == 20) {
+                if (patch >= 5) return 766;
+                if (patch >= 3) return 765;
+                return 763;
+            }
+        } catch (NumberFormatException ignored) {}
+        return 767;
     }
 
     public static String getVersionLabelFromProtocol(int proto) {
@@ -323,7 +351,6 @@ public class ShopManager {
             }
 
             lore.add("");
-            // Xếp 3 dòng hướng dẫn mua/bán theo chiều dọc gọn gàng
             List<String> guides = msgList("item-lore.click-guide");
             if (!guides.isEmpty()) {
                 lore.addAll(guides);
@@ -394,9 +421,6 @@ public class ShopManager {
         return item;
     }
 
-    /**
-     * Chạy mỗi 1 giây: cập nhật bộ đếm ngược trực tiếp trong GUI và tự động reset khi hết giờ.
-     */
     public void tickFlashSale() {
         if (!plugin.getConfig().getBoolean("flash-sale.enabled", true)) return;
 
@@ -425,7 +449,6 @@ public class ShopManager {
         Inventory inv = Bukkit.createInventory(new ShopHolder("MAIN", null, 0), 45, msg("gui.main-title"));
         fillBorder(inv, 45);
 
-        // 6 danh mục xếp gọn 2 hàng sát nhau căn giữa: (12, 13, 14) & (21, 22, 23)
         for (ShopCategory cat : categories.values()) {
             ItemStack icon = new ItemStack(cat.icon);
             ItemMeta meta = icon.getItemMeta();
@@ -444,12 +467,10 @@ public class ShopManager {
             }
         }
 
-        // Ô 31: Đồng Hồ Giờ Vàng Giảm Giá (chính giữa hàng 4)
         if (plugin.getConfig().getBoolean("flash-sale.enabled", true)) {
             inv.setItem(31, buildFlashSaleClockItem(true));
         }
 
-        // Thanh công cụ hàng dưới cùng đối xứng 4 nút: 37 (Ví tiền) - 39 (Thỏi vàng Bán nhanh) - 41 (Sách Hướng dẫn) - 43 (Đóng)
         ItemStack head = new ItemStack(Material.PLAYER_HEAD);
         SkullMeta sMeta = (SkullMeta) head.getItemMeta();
         if (sMeta != null) {

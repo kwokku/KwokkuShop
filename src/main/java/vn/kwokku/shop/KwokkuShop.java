@@ -12,7 +12,7 @@ import java.nio.file.StandardCopyOption;
 
 public class KwokkuShop extends JavaPlugin {
 
-    private static final int LATEST_CONFIG_VERSION = 4;
+    private static final int LATEST_CONFIG_VERSION = 5;
 
     private Economy economy;
     private ShopManager shopManager;
@@ -47,10 +47,8 @@ public class KwokkuShop extends JavaPlugin {
             getCommand("sell").setTabCompleter(sellCommand);
         }
 
-        // Chạy đồng hồ đếm ngược trực tiếp mỗi 1 giây trong GUI & tự động xoay vòng Flash Sale
         Bukkit.getScheduler().runTaskTimer(this, () -> shopManager.tickFlashSale(), 20L, 20L);
 
-        // Kiểm tra cập nhật từ Modrinth
         this.updateChecker = new UpdateChecker(this, shopManager);
         getServer().getPluginManager().registerEvents(updateChecker, this);
         if (getConfig().getBoolean("update-checker.enabled", true)) {
@@ -76,13 +74,19 @@ public class KwokkuShop extends JavaPlugin {
                 getLogger().warning("Could not backup old config.yml: " + e.getMessage());
             }
 
-            // Tự động sắp lại 6 danh mục về bố cục 2 hàng gọn gàng (12, 13, 14 & 21, 22, 23) nếu đang dùng vị trí cũ bị lệch
+            // Tự động dời vị trí 6 danh mục về 2 hàng gọn gàng nếu đang dùng bản cũ
             migrateCategorySlot("ores", 11, 12);
             migrateCategorySlot("farming", 13, 13);
             migrateCategorySlot("building_blocks", 15, 14);
             migrateCategorySlot("mob_drops", 29, 21);
             migrateCategorySlot("redstone_tech", 30, 22);
             migrateCategorySlot("utilities_rares", 33, 23);
+
+            // Tự động sửa ID SCUTE -> TURTLE_SCUTE trong config cũ
+            String oldScuteMat = getConfig().getString("categories.mob_drops.items.scute.material");
+            if ("SCUTE".equalsIgnoreCase(oldScuteMat)) {
+                getConfig().set("categories.mob_drops.items.scute.material", "TURTLE_SCUTE");
+            }
 
             getConfig().set("config-version", LATEST_CONFIG_VERSION);
             if (!getConfig().contains("update-checker.enabled")) {
