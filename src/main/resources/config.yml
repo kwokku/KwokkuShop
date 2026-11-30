@@ -3,7 +3,7 @@
 #     Supports Spigot / Paper / Purpur / Geyser (1.20 - 26.x)
 # ============================================================
 
-config-version: 4
+config-version: 5
 language: "vi"
 
 update-checker:
@@ -206,7 +206,7 @@ categories:
       phantom_membrane: { material: PHANTOM_MEMBRANE, buy: 90.0, sell: 22.5, name-vi: "Màng Phantom", name-en: "Phantom Membrane" }
       rabbit_foot: { material: RABBIT_FOOT, buy: 85.0, sell: 21.0, name-vi: "Chân Thỏ", name-en: "Rabbit's Foot" }
       rabbit_hide: { material: RABBIT_HIDE, buy: 14.0, sell: 3.5, name-vi: "Da Thỏ", name-en: "Rabbit Hide" }
-      scute: { material: SCUTE, buy: 120.0, sell: 30.0, name-vi: "Vảy Rùa", name-en: "Turtle Scute" }
+      turtle_scute: { material: TURTLE_SCUTE, buy: 120.0, sell: 30.0, name-vi: "Vảy Rùa", name-en: "Turtle Scute" }
       armadillo_scute: { material: ARMADILLO_SCUTE, buy: 95.0, sell: 23.0, name-vi: "Vảy Tatu", name-en: "Armadillo Scute", min-protocol: 766 }
       nautilus_shell: { material: NAUTILUS_SHELL, buy: 250.0, sell: 60.0, name-vi: "Vỏ Ốc Anh Vũ", name-en: "Nautilus Shell" }
       shulker_shell: { material: SHULKER_SHELL, buy: 450.0, sell: 110.0, name-vi: "Vỏ Shulker", name-en: "Shulker Shell" }
