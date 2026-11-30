@@ -1,10 +1,14 @@
 # ============================================================
-#            KwokkuShop v1.3.0 Configuration
+#            KwokkuShop v1.3.1 Configuration
 #     Supports Spigot / Paper / Purpur / Geyser (1.20 - 26.x)
 # ============================================================
 
-config-version: 3
+config-version: 4
 language: "vi"
+
+update-checker:
+  enabled: true
+  modrinth-slug: "kwokkushop"
 
 price-multiplier:
   buy: 1.0
@@ -26,7 +30,7 @@ sell-gui:
 categories:
   ores:
     icon: DIAMOND
-    slot: 11
+    slot: 12
     name-vi: "&#55FFFF&lKhoáng Sản & Đá Quý"
     name-en: "&#55FFFF&lOres & Minerals"
     items:
@@ -110,7 +114,7 @@ categories:
 
   building_blocks:
     icon: OAK_LOG
-    slot: 15
+    slot: 14
     name-vi: "&#FFAA00&lKhối Xây Dựng"
     name-en: "&#FFAA00&lBuilding Blocks"
     items:
@@ -177,7 +181,7 @@ categories:
 
   mob_drops:
     icon: BONE
-    slot: 29
+    slot: 21
     name-vi: "&#FF5555&lChiến Lợi Phẩm Quái"
     name-en: "&#FF5555&lMob Drops"
     items:
@@ -213,7 +217,7 @@ categories:
 
   redstone_tech:
     icon: PISTON
-    slot: 30
+    slot: 22
     name-vi: "&#FF55FF&lRedstone & Cơ Khí"
     name-en: "&#FF55FF&lRedstone & Mechanics"
     items:
@@ -245,7 +249,7 @@ categories:
 
   utilities_rares:
     icon: NETHER_STAR
-    slot: 33
+    slot: 23
     name-vi: "&#FFFF55&lTiện Ích & Đồ Hiếm"
     name-en: "&#FFFF55&lUtilities & Rares"
     items:
